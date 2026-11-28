@@ -1,0 +1,251 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{listings}
+\usepackage{xcolor}
+
+\title{16.07 Dynamics Problem Set 6 Solutions}
+\author{}
+\date{}
+
+% vector / matrix shorthands (same as the problem set)
+\newcommand{\bw}{\boldsymbol{\omega}}
+\newcommand{\Bw}{{}^{B}\boldsymbol{\omega}}
+\newcommand{\Bwd}{{}^{B}\dot{\boldsymbol{\omega}}}
+\newcommand{\bh}{\mathbf{h}}
+\newcommand{\Nht}{{}^{N}\mathbf{h}}
+\newcommand{\bJ}{\mathbf{J}}
+\newcommand{\bA}{\mathbf{A}}
+\newcommand{\ba}{\mathbf{a}}
+\newcommand{\bq}{\mathbf{q}}
+\newcommand{\bx}{\mathbf{x}}
+\newcommand{\bu}{\mathbf{u}}
+\newcommand{\bB}{\mathbf{B}}
+\newcommand{\bM}{\mathbf{M}}
+\newcommand{\bI}{\mathbf{I}}
+\newcommand{\br}{\mathbf{r}}
+\newcommand{\bv}{\mathbf{v}}
+\newcommand{\bd}{\mathbf{d}}
+\newcommand{\bF}{\mathbf{F}}
+\newcommand{\btau}{\boldsymbol{\tau}}
+\newcommand{\bwr}{\mathbf{w}}
+\newcommand{\Nr}{{}^{N}\mathbf{r}}
+\newcommand{\Nrd}{{}^{N}\dot{\mathbf{r}}}
+\newcommand{\Nrdd}{{}^{N}\ddot{\mathbf{r}}}
+\newcommand{\BF}{{}^{B}\mathbf{F}}
+\newcommand{\Btau}{{}^{B}\boldsymbol{\tau}}
+\newcommand{\BB}{\bB_{F}}
+\newcommand{\BT}{\bB_{\tau}}
+
+\setcounter{MaxMatrixCols}{20}
+
+\lstset{basicstyle=\ttfamily\footnotesize, columns=fullflexible, keepspaces=true,
+    frame=single, rulecolor=\color{gray!60}, backgroundcolor=\color{gray!5},
+    xleftmargin=0.5em, xrightmargin=0.5em, aboveskip=0.6em, belowskip=0.6em,
+    breaklines=true, showstringspaces=false}
+
+\begin{document}
+
+\maketitle
+\vspace{-1.5cm}
+
+\noindent Throughout, quaternions are scalar-first, $\ba = [s\;\;\mathbf{v}^T]^T$, with the Hamilton quaternion product, so that $\dot\ba = \tfrac12\,\ba\otimes H\,\Bw$ as in Problem Set 5. If your class convention differs, $G(\ba)$ and $\bA(\ba)$ change accordingly, but none of the numerical results do. A complete Python reference implementation is given in the Appendix; all numerical results below were produced with it.
+
+\section*{Part 1: Vehicle Model and the Input Jacobian}
+
+\begin{enumerate}[label=(\alph*)]
+    \item \textbf{Thrust directions.} In each quad, the first two thrusters push along $\pm\hat b_1$ (the $\odot$ and $\otimes$ symbols in the nose-on view). The other two push tangentially, as shown by the in-plane arrows in the nose-on view. Reading the directions off Fig.~1:
+    \begin{table}[H]
+    \centering
+    \small
+    \begin{tabular}{cccc|cccc}
+    \toprule
+    $i$ & Quad & ${}^{B}\br_i$ (m) & ${}^{B}\bd_i$ & $i$ & Quad & ${}^{B}\br_i$ (m) & ${}^{B}\bd_i$ \\
+    \midrule
+    1 & $Q_1$ & $[1.5,\ 1.8,\ 0]$ & $[\phantom{-}1,\ 0,\ 0]$ & 9  & $Q_3$ & $[1.5,\ -1.8,\ 0]$ & $[\phantom{-}1,\ 0,\ 0]$ \\
+    2 & $Q_1$ & $[1.5,\ 1.8,\ 0]$ & $[-1,\ 0,\ 0]$ & 10 & $Q_3$ & $[1.5,\ -1.8,\ 0]$ & $[-1,\ 0,\ 0]$ \\
+    3 & $Q_1$ & $[1.5,\ 1.8,\ 0]$ & $[0,\ 0,\ \phantom{-}1]$ & 11 & $Q_3$ & $[1.5,\ -1.8,\ 0]$ & $[0,\ 0,\ -1]$ \\
+    4 & $Q_1$ & $[1.5,\ 1.8,\ 0]$ & $[0,\ 0,\ -1]$ & 12 & $Q_3$ & $[1.5,\ -1.8,\ 0]$ & $[0,\ 0,\ \phantom{-}1]$ \\
+    \midrule
+    5 & $Q_2$ & $[1.5,\ 0,\ 1.8]$ & $[\phantom{-}1,\ 0,\ 0]$ & 13 & $Q_4$ & $[1.5,\ 0,\ -1.8]$ & $[\phantom{-}1,\ 0,\ 0]$ \\
+    6 & $Q_2$ & $[1.5,\ 0,\ 1.8]$ & $[-1,\ 0,\ 0]$ & 14 & $Q_4$ & $[1.5,\ 0,\ -1.8]$ & $[-1,\ 0,\ 0]$ \\
+    7 & $Q_2$ & $[1.5,\ 0,\ 1.8]$ & $[0,\ -1,\ 0]$ & 15 & $Q_4$ & $[1.5,\ 0,\ -1.8]$ & $[0,\ \phantom{-}1,\ 0]$ \\
+    8 & $Q_2$ & $[1.5,\ 0,\ 1.8]$ & $[0,\ \phantom{-}1,\ 0]$ & 16 & $Q_4$ & $[1.5,\ 0,\ -1.8]$ & $[0,\ -1,\ 0]$ \\
+    \bottomrule
+    \end{tabular}
+    \end{table}
+    \noindent As a check, the $Q_3$ entries agree with the bottom schematic in Fig.~1: thruster 9 pushes $+\hat b_1$, 10 pushes $-\hat b_1$, 11 pushes $-\hat b_3$, and 12 pushes $+\hat b_3$.
+
+    \item \textbf{Input Jacobian.} Thruster $i$ applies the force ${}^{B}\bF_i = u_i\,{}^{B}\bd_i$ at ${}^{B}\br_i$, so its torque about $O$ is
+    \[
+    {}^{B}\btau_i = {}^{B}\br_i \times {}^{B}\bF_i = u_i\left({}^{B}\br_i \times {}^{B}\bd_i\right).
+    \]
+    Summing over all thrusters,
+    \[
+    \begin{bmatrix} \BF \\ \Btau \end{bmatrix}
+    = \sum_{i=1}^{16} u_i \begin{bmatrix} {}^{B}\bd_i \\ {}^{B}\br_i\times{}^{B}\bd_i \end{bmatrix}
+    = \underbrace{\begin{bmatrix}
+        {}^{B}\bd_1 & {}^{B}\bd_2 & \cdots & {}^{B}\bd_{16} \\
+        {}^{B}\br_1\times{}^{B}\bd_1 & {}^{B}\br_2\times{}^{B}\bd_2 & \cdots & {}^{B}\br_{16}\times{}^{B}\bd_{16}
+    \end{bmatrix}}_{\bB}\bu .
+    \]
+    Column $i$ of $\bB$ is the wrench produced by thruster $i$ firing at 1~N. We'll write the top three rows (force) as $\BB$ and the bottom three rows (torque) as $\BT$. Numerically,
+    {\small
+    \[
+    \setlength{\arraycolsep}{2.3pt}
+    \bB = \begin{bmatrix} \BB \\ \BT \end{bmatrix} =
+    \left[\begin{array}{rrrrrrrrrrrrrrrr}
+     1 & -1 & 0 & 0 & 1 & -1 & 0 & 0 & 1 & -1 & 0 & 0 & 1 & -1 & 0 & 0 \\
+     0 & 0 & 0 & 0 & 0 & 0 & -1 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 1 & -1 \\
+     0 & 0 & 1 & -1 & 0 & 0 & 0 & 0 & 0 & 0 & -1 & 1 & 0 & 0 & 0 & 0 \\ \hline
+     0 & 0 & 1.8 & -1.8 & 0 & 0 & 1.8 & -1.8 & 0 & 0 & 1.8 & -1.8 & 0 & 0 & 1.8 & -1.8 \\
+     0 & 0 & -1.5 & 1.5 & 1.8 & -1.8 & 0 & 0 & 0 & 0 & 1.5 & -1.5 & -1.8 & 1.8 & 0 & 0 \\
+     -1.8 & 1.8 & 0 & 0 & 0 & 0 & -1.5 & 1.5 & 1.8 & -1.8 & 0 & 0 & 0 & 0 & 1.5 & -1.5
+    \end{array}\right],
+    \]
+    }
+    with force rows in N per N of thrust and torque rows in N\,m per N of thrust. For example, column 1 is ${}^{B}\br_1\times{}^{B}\bd_1 = [1.5,\,1.8,\,0]^T\times[1,\,0,\,0]^T = [0,\,0,\,-1.8]^T$: thruster 1 pushes forward from the $+\hat b_2$ side, which yaws the nose toward $-\hat b_2$, i.e., a negative torque about $\hat b_3$.
+
+    $\bB$ is constant in the body frame because the vehicle is rigid and the thrusters are bolted to it: each thruster's location ${}^{B}\br_i$ and direction ${}^{B}\bd_i$ are fixed in $B$. Because the mass is constant, the center of mass $O$ doesn't move within the body either, so the moment arms don't change.
+\end{enumerate}
+
+\section*{Part 2: Equations of Motion}
+
+\begin{enumerate}[label=(\alph*)]
+    \item \textbf{Newton--Euler equations.} The total thrust force in $B$ is $\BF = \BB\bu$. Rotating it into $N$ with $\bA(\ba)$ and adding point-mass gravity, Newton's 2nd law for the center of mass is
+    \[
+    m\,\Nrdd = -\frac{\mu m}{\lVert\Nr\rVert^3}\,\Nr + \bA(\ba)\,\BB\,\bu .
+    \]
+    The rotational dynamics follow from ${}^{N}\dot\bh = \btau$ and the transport theorem, exactly as in Problem Set 4 (without the damper). With $\bJ$ constant in $B$, this gives Euler's equation:
+    \[
+    \bJ\,\Bwd + \Bw\times\left(\bJ\,\Bw\right) = \Btau = \BT\,\bu .
+    \]
+
+    \item \textbf{Manipulator form.} With $\ba = [s\;\;\mathbf{v}^T]^T$, the quaternion kinematics from Problem Set 5 are
+    \[
+    \dot\ba = \tfrac12\,\ba\otimes H\,\Bw = \tfrac12\,L(\ba)\,H\,\Bw = \tfrac12\,G(\ba)\,\Bw,
+    \qquad
+    G(\ba) = \begin{bmatrix} -\mathbf{v}^T \\ s\,\bI + S(\mathbf{v}) \end{bmatrix} \in \mathbb{R}^{4\times3},
+    \]
+    and the position kinematics are simply $\frac{d}{dt}\Nr = \Nrd$. Stacking these,
+    \[
+    \dot\bq = \begin{bmatrix} \Nrd \\ \dot\ba \end{bmatrix}
+    = \underbrace{\begin{bmatrix} \bI_{3\times3} & \mathbf{0}_{3\times3} \\ \mathbf{0}_{4\times3} & \tfrac12\,G(\ba) \end{bmatrix}}_{\mathbf{N}(\bq)}
+    \begin{bmatrix} \Nrd \\ \Bw \end{bmatrix} .
+    \]
+    Stacking the two Newton--Euler equations from part (a) gives the manipulator form, with
+    \[
+    \bM = \begin{bmatrix} m\,\bI_{3\times3} & \mathbf{0} \\ \mathbf{0} & \bJ \end{bmatrix}, \qquad
+    \mathbf{c}(\bq,\bv) = \begin{bmatrix} \mathbf{0} \\ \Bw\times\left(\bJ\,\Bw\right) \end{bmatrix}, \qquad
+    \]
+    \[
+    \mathbf{g}(\bq) = \begin{bmatrix} \dfrac{\mu m}{\lVert\Nr\rVert^3}\,\Nr \\ \mathbf{0} \end{bmatrix}, \qquad
+    \bB(\bq) = \begin{bmatrix} \bA(\ba) & \mathbf{0} \\ \mathbf{0} & \bI_{3\times3} \end{bmatrix}\bB = \begin{bmatrix} \bA(\ba)\,\BB \\ \BT \end{bmatrix}.
+    \]
+    For this system, $\bM$ happens to be constant, $\mathbf{c}$ depends only on $\bv$ (through $\Bw$), and $\mathbf{g}$ depends only on $\bq$ (through $\Nr$). Note that the translational part of $\mathbf{c}$ is zero only because we chose to write the translational dynamics in the inertial frame.
+
+    $\bB$ is constant because it maps thrust to wrench in body-frame components, where the thruster geometry is fixed. $\bB(\bq)$ is not constant because we wrote the translational dynamics in $N$: the thrust forces are fixed in the body, so as the vehicle rotates, their $N$-frame components change. The top block, $\bA(\ba)\,\BB$, therefore depends on the attitude. The torque rows are unchanged, because Euler's equation is written in body-frame components.
+\end{enumerate}
+
+\section*{Part 3: Simulation}
+
+\begin{enumerate}[label=(\alph*)]
+    \item \textbf{First-order ODE.} With $\bx = [\bq^T\;\,\bv^T]^T = [\Nr^T\;\,\ba^T\;\,\Nrd^T\;\,\Bw^T]^T \in \mathbb{R}^{13}$,
+    \[
+    \dot\bx = \mathbf{f}(\bx,\bu) =
+    \begin{bmatrix} \mathbf{N}(\bq)\,\bv \\ \bM^{-1}\left(\bB(\bq)\,\bu - \mathbf{c}(\bq,\bv) - \mathbf{g}(\bq)\right) \end{bmatrix}
+    =
+    \begin{bmatrix}
+    \Nrd \\[2pt]
+    \tfrac12\,G(\ba)\,\Bw \\[2pt]
+    -\dfrac{\mu}{\lVert\Nr\rVert^3}\,\Nr + \dfrac{1}{m}\,\bA(\ba)\,\BB\,\bu \\[8pt]
+    \bJ^{-1}\left(\BT\,\bu - \Bw\times\bJ\,\Bw\right)
+    \end{bmatrix}.
+    \]
+    See the function \texttt{f} in the Appendix. The functions $L(\ba)$, $G(\ba)$, and $\bA(\ba)$ are carried over from Problem Set 5.
+
+    \item \textbf{Integrators.} See \texttt{euler\_step} and \texttt{midpoint\_step} in the Appendix. Each takes one step and then divides the quaternion part of the state by its norm.
+
+    \item \textbf{One orbit.} After exactly one period ($K = 111{,}560$ steps at 20~Hz, plus the 40~Hz Euler run for part (d)):
+    \begin{table}[H]
+    \centering
+    \small
+    \begin{tabular}{lrcc}
+    \toprule
+    Scheme & Steps $K$ & $\lVert\Nr(P)-\Nr(0)\rVert$ & $\lVert\Nht(P)-\Nht(0)\rVert/\lVert\Nht(0)\rVert$ \\
+    \midrule
+    Forward Euler, $h = 0.05$~s  & 111{,}560 & $2.32\times10^{4}$~m (23.2~km) & $9.6\times10^{-3}$ \\
+    Explicit midpoint, $h = 0.05$~s & 111{,}560 & $8.2\times10^{-2}$~m (8.2~cm) & $7.4\times10^{-9}$ \\
+    Forward Euler, $h = 0.025$~s & 223{,}120 & $1.16\times10^{4}$~m (11.6~km) & $4.8\times10^{-3}$ \\
+    \bottomrule
+    \end{tabular}
+    \end{table}
+
+    \item \textbf{Comparison.}
+    \begin{itemize}
+        \item Explicit midpoint is far more accurate. Its position error is about $3\times10^{5}$ times smaller than forward Euler's at the same step size, and its angular momentum error is about $10^{6}$ times smaller. Forward Euler's 23~km error is mostly along-track: each Euler step adds a little orbital energy, so the orbit slowly spirals outward and the vehicle falls behind its true position. Similarly, Euler's rotational solution drifts, so $\Nht$ is off by about 1\%.
+        \item Halving forward Euler's step to 0.025~s only halves its error, to 11.6~km, as expected for a first-order method (global error $\propto h$). At equal cost, explicit midpoint at 20~Hz is still about $1.4\times10^{5}$ times more accurate. A second-order method's error scales as $h^2$, so it improves much faster with smaller steps, and it starts from a much smaller error at a given step size. Here, the extra $\mathbf{f}$ evaluation is far more valuable than a smaller step.
+        \item Only explicit midpoint is accurate enough. Its error after a full orbit is about 8~cm, well under the 1~m size of a docking port, while forward Euler's errors are tens of kilometers. A docking simulation also runs for much less than a full orbit, which reduces the error further. Forward Euler would require an impractically small step to reach centimeter-level accuracy.
+    \end{itemize}
+\end{enumerate}
+
+\section*{Part 4: Thruster Allocation}
+
+\begin{enumerate}[label=(\alph*)]
+    \item \textbf{Naive pseudoinverse.} For ${}^{B}\bwr_{\text{des}} = [0,\,200,\,0,\,0,\,0,\,0]^T$,
+    \[
+    \begin{aligned}
+    \bu = \bB^{+}\,{}^{B}\bwr_{\text{des}} \approx
+    [\,&41.7,\ -41.7,\ 0,\ 0,\ \ 0,\ 0,\ -50,\ 50, \\
+       &{-41.7},\ 41.7,\ 0,\ 0,\ \ 0,\ 0,\ 50,\ -50\,]^T~\text{N},
+    \end{aligned}
+    \]
+    and $\bB\bu = {}^{B}\bwr_{\text{des}}$ to machine precision. The thrusters can't produce this $\bu$: four of the entries are negative, and a thruster can only push. Notice that each opposed pair comes back as $(+a, -a)$. For example, $u_1 = 41.7$ and $u_2 = -41.7$, and the columns of $\bB$ for those two thrusters are exact negatives of each other.
+
+    Physically, the pseudoinverse uses the tangential thrusters at $Q_2$ and $Q_4$ to make the $+\hat b_2$ force. Each quad contributes a net 100~N: in $Q_2$, for example, thruster 8 pushes $+\hat b_2$ with 50~N, and thruster 7 ``pushes'' $-\hat b_2$ with $-50$~N. Since these forces act 1.5~m forward of the center of mass, they also produce a $+300$~N\,m yaw torque about $\hat b_3$. The axial thrusters at $Q_1$ and $Q_3$ cancel it with a couple: a net $+83.3$~N along $\hat b_1$ at $Q_1$ and $-83.3$~N at $Q_3$, 3.6~m apart, give $-300$~N\,m.
+
+    \item \textbf{Thruster allocation as a QP.} No response required. (For reference: without the bounds, the KKT conditions give $\bu^\star = \bB^T(\bB\bB^T)^{-1}{}^{B}\bwr_{\text{des}} = \bB^{+}\,{}^{B}\bwr_{\text{des}}$. So the pseudoinverse solution from part (a) is the minimum-$\lVert\bu\rVert^2$ solution with the thrust limits ignored.)
+
+    \item \textbf{Solving the QP.} Both QPs solve to optimality, with all $0 \le u_i \le 400$~N and $\bB\bu = {}^{B}\bwr_{\text{des}}$ to solver precision.
+
+    \emph{Pure $+\hat b_2$ force of 200~N.} The nonzero thrusts are
+    \[
+    u_1 = 83.3~\text{N}, \quad u_8 = 100~\text{N}, \quad u_{10} = 83.3~\text{N}, \quad u_{15} = 100~\text{N},
+    \]
+    and all others are zero. Thrusters 8 ($Q_2$) and 15 ($Q_4$) both push along $+\hat b_2$, providing the 200~N force. Their torques about $\hat b_1$ cancel (one is above the axis and one below), but because they sit 1.5~m forward of $O$, they produce a $+300$~N\,m yaw torque about $\hat b_3$. Thruster 1 (pushing $+\hat b_1$ at $Q_1$, on the $+\hat b_2$ side) and thruster 10 (pushing $-\hat b_1$ at $Q_3$, on the $-\hat b_2$ side) form a couple of $-2\times1.8\times83.3 = -300$~N\,m that cancels it, with zero net force.
+
+    This is exactly the pseudoinverse solution with each opposed pair rearranged:
+    \[
+    \bu_{\text{QP}} = 2\max\!\left(\bB^{+}\,{}^{B}\bwr_{\text{des}},\ 0\right) \quad \text{(elementwise)}.
+    \]
+    Because the two columns of an opposed pair are negatives of each other, the pair $(+a, -a)$ produces the same wrench as $(2a, 0)$. In each pair, the thruster with a positive pseudoinverse command fires at twice that value, and the other turns off. For example, $(u_1, u_2) = (41.7, -41.7) \to (83.3, 0)$, and $(u_7, u_8) = (-50, 50) \to (0, 100)$. This is a special property of this thruster layout, in which every thruster has an exactly opposed partner at the same location. In general, the QP solution can't be found by fixing up the pseudoinverse.
+
+    \emph{300~N along $+\hat b_1$ with a 100~N\,m roll torque.} The nonzero thrusts are
+    \[
+    u_1 = u_5 = u_9 = u_{13} = 75~\text{N}, \qquad u_3 = u_7 = u_{11} = u_{15} = 13.9~\text{N},
+    \]
+    and all others are zero.
+    \begin{itemize}
+        \item All four $+\hat b_1$ thrusters share the 300~N axial force equally. Because the quads are spread symmetrically around the $\hat b_1$ axis, their pitch and yaw torques cancel. Splitting the force evenly also minimizes $\lVert\bu\rVert^2$.
+        \item One tangential thruster in each quad fires to produce roll. Each of these thrusters (3, 7, 11, 15) pushes in the same rotational sense about $+\hat b_1$ and produces $1.8 \times 13.9 = 25$~N\,m of roll torque, for 100~N\,m total.
+        \item Their forces cancel in opposite pairs: 3 and 11 push $\pm\hat b_3$, and 7 and 15 push $\mp\hat b_2$. Their pitch and yaw torques, which come from the 1.5~m forward offset, cancel in the same pairs.
+    \end{itemize}
+\end{enumerate}
+
+\newpage
+\section*{Appendix: Python Reference Implementation}
+
+\noindent Running this script reproduces every number above. The one-orbit runs take about a minute in pure Python.
+
+\lstinputlisting[language=Python]{pset6_solution.py}
+
+\noindent Output:
+\lstinputlisting{pset6_solution_output.txt}
+
+\end{document}
