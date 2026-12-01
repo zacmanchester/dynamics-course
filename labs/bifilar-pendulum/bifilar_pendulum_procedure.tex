@@ -1,0 +1,137 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[margin=0.6in]{geometry}
+\usepackage{enumitem}
+\usepackage{amsmath}
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{decorations.pathreplacing, calc, arrows.meta}
+
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+
+\newcommand{\blank}[1]{\rule{#1}{0.4pt}}
+
+\begin{document}
+
+\begin{center}
+    {\Large \textbf{16.07 Dynamics --- Lab 1: Bifilar Pendulum Procedure}}
+\end{center}
+
+\vspace{4pt}
+\begin{minipage}[t]{0.64\textwidth}
+\vspace{0pt}
+Use your model from Problem Set 3 to measure $J = J_{zz}$, the T-shaped object's moment of inertia about the vertical $z$ axis through its marked center of mass (COM).
+
+\vspace{8pt}
+\textbf{Equipment:} T-shaped object, fishing line, two beam clamps, scissors, measuring tape, phone stopwatch, and a balance or supplied object mass.
+
+\vspace{12pt}
+{\large \textbf{Set up the pendulum}}
+\begin{enumerate}[label=\textbf{\arabic*.}, leftmargin=*, itemsep=4pt, series=proc]
+\item \textbf{Prepare the suspension.} Record the object mass $m$. Cut two pieces of fishing line, leaving extra length for knots. Secure the clamps to the designated ceiling beams and tie one line from each clamp to an object mounting point. Support the object while securing the knots.
+\end{enumerate}
+\end{minipage}%
+\hfill
+\begin{minipage}[t]{0.32\textwidth}
+\vspace{0pt}
+\centering
+\begin{tikzpicture}[scale=1.1]
+    \def\d{1.0}
+    \def\L{2.8}
+
+    % --- Ceiling ---
+    \draw[thick] (-1.6,0) -- (1.6,0);
+    \foreach \x in {-1.5,-1.25,...,1.5}
+        \draw (\x,0) -- (\x+0.15,0.2);
+
+    % --- Clamps ---
+    \filldraw[fill=gray!50] (-\d-0.12,-0.18) rectangle (-\d+0.12,0);
+    \filldraw[fill=gray!50] ( \d-0.12,-0.18) rectangle ( \d+0.12,0);
+
+    % --- Suspension lines ---
+    \draw[thick] (-\d,-0.18) -- (-\d,-\L);
+    \draw[thick] ( \d,-0.18) -- ( \d,-\L);
+
+    % --- T-shaped object (side view, hanging flat) ---
+    \filldraw[fill=gray!20, draw=black, thick] (-1.4,-\L) rectangle (1.4,{-\L-0.22});
+    \filldraw (-\d,-\L) circle (1.3pt);
+    \filldraw ( \d,-\L) circle (1.3pt);
+
+    % --- Vertical z axis through COM ---
+    \draw[dashed, gray] (0,-0.05) -- (0,{-\L-0.5});
+    \node[gray] at (0.2,-2.0) {$z$};
+    \filldraw[fill=white] (0,{-\L-0.11}) circle (2.5pt);
+
+    % --- Twist about z ---
+    \draw[-{Stealth[length=1.6mm]}, thick] (-0.3,-1.15) arc[start angle=200, end angle=520, x radius=0.32, y radius=0.12];
+    \node at (0.55,-1.0) {$\theta$};
+
+    % --- Length ell ---
+    \draw[decorate, decoration={brace, amplitude=5pt}] (-\d-0.25,-\L) -- (-\d-0.25,-0.18);
+    \node at (-\d-0.6,{-(\L+0.18)/2}) {$\ell$};
+
+    % --- Separation 2d ---
+    \draw[decorate, decoration={brace, amplitude=5pt, mirror}] (-\d,{-\L-0.35}) -- (\d,{-\L-0.35});
+    \node at (0,{-\L-0.85}) {$2d$};
+
+    % --- Mass label ---
+    \node at (1.65,{-\L-0.11}) {$m$};
+\end{tikzpicture}
+\end{minipage}
+
+\begin{enumerate}[resume*=proc]
+\item \textbf{Check the geometry.} Hang the T flat, with its body $z$ axis vertical. Both lines must be taut, vertical, parallel, and equal in length. Match their full separation $2d$ at the ceiling and object. The marked COM must lie on the vertical axis halfway between the lines; ask course staff if the mounting points do not allow this.
+
+\item \textbf{Measure the loaded length.} With the object hanging and the knots settled, measure each line's free length between its upper and lower attachment points. Adjust until equal; record this length $\ell$ and the full separation $2d$. Set $d$ to half that separation. Use the suspended length, not the original cut length. Check that the clamps and knots hold securely.
+\end{enumerate}
+
+\vspace{6pt}
+{\large \textbf{Measure the period}}
+\begin{enumerate}[resume*=proc]
+\item \textbf{Start a small oscillation.} Gently twist the object about the vertical axis by about $5$--$10^\circ$ and release without pushing. It should rotate back and forth with little sideways swing or rocking. If it sways or wobbles substantially, stop it and try again.
+
+\item \textbf{Time ten complete cycles.} Start the stopwatch as the object passes its equilibrium orientation in a chosen direction; count this as zero. Count each return to that orientation moving in the same direction. Stop at the tenth return and record the elapsed time $t$. One cycle is a full back-and-forth rotation.
+
+\item \textbf{Repeat.} Collect three trials using the same setup and a similar small starting angle. If a knot slips or the geometry changes, correct it, remeasure, and restart the trials.
+\end{enumerate}
+
+\newpage
+{\large \textbf{Record and calculate}}
+
+\vspace{10pt}
+Name: \blank{3.2in}
+
+\vspace{14pt}
+$m = $ \blank{0.9in}~g \hfill
+$\ell = $ \blank{0.9in}~cm \hfill
+$2d = $ \blank{0.9in}~cm \hfill\null
+
+\vspace{14pt}
+\begin{center}
+\renewcommand{\arraystretch}{2.0}
+\begin{tabular}{|>{\centering\arraybackslash}m{0.9in}|>{\centering\arraybackslash}m{2.4in}|>{\centering\arraybackslash}m{2.4in}|}
+\hline
+\textbf{Trial} & \textbf{Time for 10 cycles $t$ (s)} & \textbf{Period $P = t/10$ (s)} \\
+\hline
+1 & & \\
+\hline
+2 & & \\
+\hline
+3 & & \\
+\hline
+\end{tabular}
+\end{center}
+
+\vspace{6pt}
+Average the three periods to obtain $\bar{P}$. Use your result from Problem Set 3, Problem 2(e):
+\[
+J_{zz} = \frac{m g d^{2} \bar{P}^{\,2}}{4\pi^{2}\ell},
+\qquad g = 981\,\mathrm{cm\,s^{-2}}.
+\]
+
+Report $J$ in g$\cdot$cm$^2$ and compare with your prediction for the actual printed object. Use its measured mass and dimensions rather than assuming the homework's example values. Briefly discuss the largest likely source of disagreement.
+
+\vspace*{\fill}
+
+\end{document}
