@@ -10,7 +10,7 @@ Nt = 500;
 Ad = expm(h*blkdiag(A,A));
 
 xtraj = zeros(4,Nt);
-xtraj(:,1) = [0;0; randn(2,1)];
+xtraj(:,1) = [randn(4,1)];
 for k = 1:(Nt-1)
     xtraj(:,k+1) = Ad*xtraj(:,k); %+ 0.1*randn(4,1);
 end
@@ -21,7 +21,7 @@ plot(xtraj(3,:))
 
 y = vec(xtraj(:,2:end));
 
-H = kron(xtraj(:,1:(Nt-1))',eye(2));
+H = kron(xtraj(:,1:(Nt-1))',eye(4));
 
 z = (H'*H)\H'*y;
 

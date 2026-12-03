@@ -15,7 +15,7 @@ for k = 1:(Nt-1)
     xtraj(:,k+1) = Ad*xtraj(:,k) + 0.1*randn(2,1);
 end
 
-plot(xtraj(1,:))
+%plot(xtraj(1,:))
 
 y = vec(xtraj(:,2:end));
 
@@ -25,7 +25,7 @@ z = (H'*H)\H'*y;
 
 Adest = reshape(z,2,2);
 
-Aest = log(Aest1)/h;
+Aest = logm(Adest)/h;
 
 xtraj2 = zeros(2,Nt);
 xtraj2(:,1) = xtraj(:,1);
@@ -35,7 +35,3 @@ end
 
 hold on
 plot(xtraj2(1,:))
-
-A2 = blkdiag(A,A);
-
-xtraj
