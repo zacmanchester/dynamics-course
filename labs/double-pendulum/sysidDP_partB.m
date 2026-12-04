@@ -4,6 +4,10 @@ function R = sysidDP_partB(run, varargin)
 %   R = sysidDP_partB("dp_run_20261202_1530.mat", ...
 %                     "m1", 0.20, "m2", 0.05)
 %
+% Optional:
+%   "PredictionHorizon", N   use N-step rollout predictions when forming H
+%                            (default N = 1)
+%
 % Assume each link is a uniform rod and try the natural parameter vector
 %
 %       p = [m1; m2; L1; L2; c1; c2].
@@ -13,9 +17,9 @@ function R = sysidDP_partB(run, varargin)
 %
 %       H = d prediction / d p
 %
-% for all one-step predictions and inspects svd(H). The Jacobian is rank
-% deficient because multiplying m1, m2, c1, and c2 by the same constant
-% leaves the equations of motion unchanged.
+% and inspects svd(H). For PredictionHorizon = N, each prediction starts
+% from measured x(k), rolls forward N steps without resetting, and includes
+% all N predicted states in H.
 
     ip = inputParser;
     addParameter(ip, 'm1', NaN);
@@ -23,6 +27,7 @@ function R = sysidDP_partB(run, varargin)
     addParameter(ip, 'c1', 1e-4);
     addParameter(ip, 'c2', 1e-4);
     addParameter(ip, 'g', 9.81);
+    addParameter(ip, 'PredictionHorizon', 1);
     addParameter(ip, 'FDStep', 1e-6);
     addParameter(ip, 'Plot', true);
     parse(ip, varargin{:});
@@ -31,13 +36,18 @@ function R = sysidDP_partB(run, varargin)
     if ~(isfinite(o.m1) && o.m1 > 0 && isfinite(o.m2) && o.m2 > 0)
         error('Provide positive nominal masses with "m1" and "m2".');
     end
+    if ~(isscalar(o.PredictionHorizon) && isfinite(o.PredictionHorizon) && ...
+            o.PredictionHorizon >= 1 && o.PredictionHorizon == round(o.PredictionHorizon))
+        error('PredictionHorizon must be a positive integer.');
+    end
 
+    horizon = round(o.PredictionHorizon);
     [t, X, L1, L2, name] = loadRun(run);
-    [X0, ~, dt] = validTransitions(t, X);
+    starts = predictionStarts(t, X, horizon);
 
     p0 = [o.m1; o.m2; L1; L2; o.c1; o.c2];
-    prediction = @(p) stackedPredictions(X0, dt, p, ...
-        @(x,pp) dynamicsFull(x, pp, o.g));
+    dynamics = @(x,p) dynamicsFull(x, p, o.g);
+    prediction = @(p) stackedPredictions(t, X, starts, horizon, p, dynamics);
 
     H = finiteDifferenceJacobian(prediction, p0, o.FDStep);
     s = svd(H, 'econ');
@@ -45,18 +55,21 @@ function R = sysidDP_partB(run, varargin)
     fprintf('\nPART B: FULL PHYSICAL PARAMETER VECTOR\n');
     fprintf('--------------------------------------\n');
     fprintf('p = [m1; m2; L1; L2; c1; c2]\n');
+    fprintf('prediction horizon: %d step(s)\n', horizon);
     printSingularValues(s);
     fprintf(['\nThe tiny singular value is structural, not just poor excitation.\n' ...
              'Scaling m1, m2, c1, and c2 by the same constant leaves\n' ...
              'the equations of motion unchanged.\n']);
 
-    R = struct('p0', p0, 'H', H, 'singularValues', s);
+    R = struct('p0', p0, 'H', H, 'singularValues', s, ...
+               'predictionHorizon', horizon);
 
     if o.Plot
         figure('Name', 'Part B: singular values');
         semilogy(1:numel(s), s, 'o-', 'LineWidth', 1.2);
         grid on; xlabel('singular-value index'); ylabel('singular value');
-        title("Part B: singular values of H, " + string(name), 'Interpreter', 'none');
+        title(sprintf('Part B: singular values of H (%d-step), %s', ...
+              horizon, name), 'Interpreter', 'none');
     end
 end
 
@@ -93,12 +106,36 @@ function xnext = rk4Step(x, p, dt, dynamics)
     xnext = x + dt*(k1 + 2*k2 + 2*k3 + k4)/6;
 end
 
-function yhat = stackedPredictions(X0, dt, p, dynamics)
-    N = size(X0,2); Xhat = zeros(4,N);
-    for k = 1:N
-        Xhat(:,k) = rk4Step(X0(:,k), p, dt(k), dynamics);
+function yhat = stackedPredictions(t, X, starts, horizon, p, dynamics)
+    nWin = numel(starts);
+    Yhat = zeros(4*horizon, nWin);
+    for i = 1:nWin
+        k = starts(i);
+        xhat = X(:,k);
+        block = zeros(4,horizon);
+        for j = 1:horizon
+            dt = t(k+j) - t(k+j-1);
+            xhat = rk4Step(xhat, p, dt, dynamics);
+            block(:,j) = xhat;
+        end
+        Yhat(:,i) = block(:);
     end
-    yhat = Xhat(:);
+    yhat = Yhat(:);
+end
+
+function starts = predictionStarts(t, X, horizon)
+    N = size(X,2);
+    starts = zeros(1,0);
+    for k = 1:N-horizon
+        idx = k:(k+horizon);
+        dt = diff(t(idx));
+        if all(isfinite(X(:,idx)), 'all') && all(isfinite(dt)) && all(dt > 0)
+            starts(end+1) = k; %#ok<AGROW>
+        end
+    end
+    if isempty(starts)
+        error('No valid %d-step prediction windows in this run.', horizon);
+    end
 end
 
 function H = finiteDifferenceJacobian(fun, p, relStep)
@@ -109,14 +146,6 @@ function H = finiteDifferenceJacobian(fun, p, relStep)
         dp = zeros(size(p)); dp(j) = h;
         H(:,j) = (fun(p + dp) - f0)/h;
     end
-end
-
-function [X0, X1, dt] = validTransitions(t, X)
-    dt = diff(t);
-    good = all(isfinite(X(:,1:end-1)),1) & all(isfinite(X(:,2:end)),1) & ...
-           isfinite(dt(:)') & dt(:)' > 0;
-    X0 = X(:,1:end-1); X1 = X(:,2:end);
-    X0 = X0(:,good); X1 = X1(:,good); dt = dt(good);
 end
 
 function [t, X, L1, L2, name] = loadRun(run)

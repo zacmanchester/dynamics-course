@@ -4,6 +4,10 @@ function R = sysidDP_partA(run, varargin)
 %   R = sysidDP_partA("dp_run_20261202_1530.mat", ...
 %                     "m1", 0.20, "m2", 0.05)
 %
+% Optional:
+%   "PredictionHorizon", N   use N-step rollout prediction errors
+%                            (default N = 1)
+%
 % We assume the links are uniform rods and treat m1, m2, L1, and L2 as
 % known. The unknown parameter vector is
 %
@@ -13,11 +17,15 @@ function R = sysidDP_partA(run, varargin)
 %
 %   xdot = f(x,p)
 %   x(k+1) = fd(x(k),p)       using RK4
-%   r(p) = x_meas(k+1) - fd(x_meas(k),p)
+%   r(p) = x_meas - x_pred
 %   min_p ||r(p)||^2          using lsqnonlin
 %
-% We also compute the finite-difference parameter Jacobian H = d fd / dp
-% and inspect its singular values before fitting.
+% For PredictionHorizon = N, each rollout starts from a measured state
+% x(k), then predicts N steps forward WITHOUT resetting to the measurements.
+% PredictionHorizon = 1 gives the original one-step prediction loss.
+%
+% We also compute the finite-difference parameter Jacobian H and inspect
+% its singular values before fitting.
 
     ip = inputParser;
     addParameter(ip, 'm1', NaN);
@@ -25,6 +33,7 @@ function R = sysidDP_partA(run, varargin)
     addParameter(ip, 'c1', 1e-4);
     addParameter(ip, 'c2', 1e-4);
     addParameter(ip, 'g', 9.81);
+    addParameter(ip, 'PredictionHorizon', 1);
     addParameter(ip, 'FDStep', 1e-6);
     addParameter(ip, 'MaxIter', 20);
     addParameter(ip, 'Tol', 1e-6);
@@ -35,23 +44,28 @@ function R = sysidDP_partA(run, varargin)
     if ~(isfinite(o.m1) && o.m1 > 0 && isfinite(o.m2) && o.m2 > 0)
         error('Provide positive nominal masses with "m1" and "m2".');
     end
+    if ~(isscalar(o.PredictionHorizon) && isfinite(o.PredictionHorizon) && ...
+            o.PredictionHorizon >= 1 && o.PredictionHorizon == round(o.PredictionHorizon))
+        error('PredictionHorizon must be a positive integer.');
+    end
     if exist('lsqnonlin', 'file') ~= 2
         error('Part A requires lsqnonlin from Optimization Toolbox.');
     end
 
+    horizon = round(o.PredictionHorizon);
     [t, X, L1, L2, name] = loadRun(run);
-    [X0, X1, dt] = validTransitions(t, X);
-    y = X1(:);
+    [starts, y] = predictionWindows(t, X, horizon);
 
     p0 = [o.c1; o.c2];
-    prediction = @(p) stackedPredictions(X0, dt, p, ...
-        @(x,pp) dynamicsFriction(x, pp, o.m1, o.m2, L1, L2, o.g));
+    dynamics = @(x,p) dynamicsFriction(x, p, o.m1, o.m2, L1, L2, o.g);
+    prediction = @(p) stackedPredictions(t, X, starts, horizon, p, dynamics);
 
     H = finiteDifferenceJacobian(prediction, p0, o.FDStep);
     s = svd(H, 'econ');
 
     fprintf('\nPART A: FRICTION ONLY\n');
     fprintf('---------------------\n');
+    fprintf('prediction horizon: %d step(s)\n', horizon);
     printSingularValues(s);
 
     residual = @(p) y - prediction(p);
@@ -70,24 +84,17 @@ function R = sysidDP_partA(run, varargin)
     fprintf('  c2 = %.6g N*m*s\n', p(2));
 
     R = struct('p0', p0, 'p', p, 'H', H, 'singularValues', s, ...
-               'resnorm', resnorm, 'residual', residualFinal, ...
-               'exitflag', exitflag, 'output', output);
+               'predictionHorizon', horizon, 'resnorm', resnorm, ...
+               'residual', residualFinal, 'exitflag', exitflag, 'output', output);
 
     if o.Plot
         figure('Name', 'Part A: singular values');
         semilogy(1:numel(s), s, 'o-', 'LineWidth', 1.2);
         grid on; xlabel('singular-value index'); ylabel('singular value');
-        title('Part A: singular values of H');
+        title(sprintf('Part A: singular values of H (%d-step)', horizon));
 
-        Xhat = reshape(prediction(p), 4, []);
-        figure('Name', 'Part A: one-step prediction errors');
-        labels = {'\theta_1','\theta_2','\omega_1','\omega_2'};
-        for j = 1:4
-            subplot(2,2,j);
-            histogram(X1(j,:) - Xhat(j,:), 40);
-            grid on; title(labels{j}); xlabel('one-step prediction error');
-        end
-        sgtitle("Part A: " + string(name), 'Interpreter', 'none');
+        plotPredictionErrors(residualFinal, horizon, ...
+            "Part A: " + string(name));
     end
 end
 
@@ -124,12 +131,39 @@ function xnext = rk4Step(x, p, dt, dynamics)
     xnext = x + dt*(k1 + 2*k2 + 2*k3 + k4)/6;
 end
 
-function yhat = stackedPredictions(X0, dt, p, dynamics)
-    N = size(X0,2); Xhat = zeros(4,N);
-    for k = 1:N
-        Xhat(:,k) = rk4Step(X0(:,k), p, dt(k), dynamics);
+function yhat = stackedPredictions(t, X, starts, horizon, p, dynamics)
+    nWin = numel(starts);
+    Yhat = zeros(4*horizon, nWin);
+    for i = 1:nWin
+        k = starts(i);
+        xhat = X(:,k);
+        block = zeros(4,horizon);
+        for j = 1:horizon
+            dt = t(k+j) - t(k+j-1);
+            xhat = rk4Step(xhat, p, dt, dynamics);
+            block(:,j) = xhat;
+        end
+        Yhat(:,i) = block(:);
     end
-    yhat = Xhat(:);
+    yhat = Yhat(:);
+end
+
+function [starts, y] = predictionWindows(t, X, horizon)
+    N = size(X,2);
+    starts = zeros(1,0);
+    Y = zeros(4*horizon,0);
+    for k = 1:N-horizon
+        idx = k:(k+horizon);
+        dt = diff(t(idx));
+        if all(isfinite(X(:,idx)), 'all') && all(isfinite(dt)) && all(dt > 0)
+            starts(end+1) = k; %#ok<AGROW>
+            Y(:,end+1) = reshape(X(:,k+1:k+horizon), [], 1); %#ok<AGROW>
+        end
+    end
+    if isempty(starts)
+        error('No valid %d-step prediction windows in this run.', horizon);
+    end
+    y = Y(:);
 end
 
 function H = finiteDifferenceJacobian(fun, p, relStep)
@@ -142,12 +176,16 @@ function H = finiteDifferenceJacobian(fun, p, relStep)
     end
 end
 
-function [X0, X1, dt] = validTransitions(t, X)
-    dt = diff(t);
-    good = all(isfinite(X(:,1:end-1)),1) & all(isfinite(X(:,2:end)),1) & ...
-           isfinite(dt(:)') & dt(:)' > 0;
-    X0 = X(:,1:end-1); X1 = X(:,2:end);
-    X0 = X0(:,good); X1 = X1(:,good); dt = dt(good);
+function plotPredictionErrors(r, horizon, figureTitle)
+    E = reshape(r, 4, horizon, []);
+    labels = {'\theta_1','\theta_2','\omega_1','\omega_2'};
+    figure('Name', char(figureTitle + " prediction errors"));
+    for j = 1:4
+        subplot(2,2,j);
+        histogram(reshape(E(j,:,:), [], 1), 40);
+        grid on; title(labels{j}); xlabel('prediction error');
+    end
+    sgtitle(sprintf('%s, %d-step rollouts', figureTitle, horizon), 'Interpreter', 'none');
 end
 
 function [t, X, L1, L2, name] = loadRun(run)
