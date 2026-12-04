@@ -8,7 +8,7 @@ function R = sysidDP(run, varargin)
 %   2. Integrate one sample with RK4         x(k+1) = fd(x(k),p)
 %   3. Form one-step prediction residuals   r = y - f(p)
 %   4. Finite-difference the parameter Jacobian H = df/dp
-%   5. Solve a Gauss-Newton least-squares problem for dp
+%   5. Solve the nonlinear least-squares problem with lsqnonlin
 %
 % The lab proceeds in three stages:
 %
@@ -41,9 +41,9 @@ function R = sysidDP(run, varargin)
 %   "c1"       initial pivot-friction guess [N*m*s]  (default 1e-4)
 %   "c2"       initial elbow-friction guess [N*m*s]  (default 1e-4)
 %   "g"        gravity [m/s^2]                       (default 9.81)
-%   "MaxIter"  Gauss-Newton iterations               (default 10)
-%   "Tol"      relative step tolerance               (default 1e-6)
-%   "FDStep"   relative finite-difference step       (default 1e-6)
+%   "MaxIter"  lsqnonlin iterations                  (default 20)
+%   "Tol"      lsqnonlin step/function tolerance      (default 1e-6)
+%   "FDStep"   relative finite-difference step        (default 1e-6)
 %   "Plot"     make singular-value / fit plots       (default true)
 %
 % The .mat file is expected to come from trackDoublePendulum.m and contain
@@ -57,7 +57,7 @@ function R = sysidDP(run, varargin)
     addParameter(ip, 'c1', 1e-4);
     addParameter(ip, 'c2', 1e-4);
     addParameter(ip, 'g', 9.81);
-    addParameter(ip, 'MaxIter', 10);
+    addParameter(ip, 'MaxIter', 20);
     addParameter(ip, 'Tol', 1e-6);
     addParameter(ip, 'FDStep', 1e-6);
     addParameter(ip, 'Plot', true);
@@ -68,6 +68,20 @@ function R = sysidDP(run, varargin)
         error(['sysidDP requires positive nominal masses. Example: ' ...
                'sysidDP(run, "m1", 0.20, "m2", 0.05)']);
     end
+
+    if exist('lsqnonlin', 'file') ~= 2
+        error(['sysidDP requires lsqnonlin from Optimization Toolbox. ' ...
+               'Install/enable Optimization Toolbox and try again.']);
+    end
+
+    lsqOpts = optimoptions('lsqnonlin', ...
+        'Algorithm', 'levenberg-marquardt', ...
+        'Display', 'iter', ...
+        'MaxIterations', o.MaxIter, ...
+        'StepTolerance', o.Tol, ...
+        'FunctionTolerance', o.Tol, ...
+        'FiniteDifferenceType', 'forward', ...
+        'FiniteDifferenceStepSize', o.FDStep);
 
     %% Load the measured state trajectory
     [t, X, L1, L2, name] = loadRun(run);
@@ -115,8 +129,9 @@ function R = sysidDP(run, varargin)
     sFric = svd(HFric, 'econ');
     printSingularValues('friction-only H', sFric);
 
-    [pFric, histFric] = gaussNewton(predFric, y, pFric0, ...
-                                    o.MaxIter, o.Tol, o.FDStep);
+    residualFric = @(p) y - predFric(p);
+    [pFric, resnormFric, ~, exitflagFric, outputFric] = ...
+        lsqnonlin(residualFric, pFric0, [], [], lsqOpts);
 
     fprintf('friction estimate:\n');
     fprintf('  c1 = %.6g N*m*s\n', pFric(1));
@@ -175,8 +190,9 @@ function R = sysidDP(run, varargin)
     sRed = svd(HRed, 'econ');
     printSingularValues('reduced H', sRed);
 
-    [pRed, histRed] = gaussNewton(predRed, y, pRed0, ...
-                                  o.MaxIter, o.Tol, o.FDStep);
+    residualRed = @(p) y - predRed(p);
+    [pRed, resnormRed, ~, exitflagRed, outputRed] = ...
+        lsqnonlin(residualRed, pRed0, [], [], lsqOpts);
 
     fprintf('reduced-parameter estimate:\n');
     fprintf('  rho  = m2/m1 = %.6g\n', pRed(1));
@@ -191,7 +207,9 @@ function R = sysidDP(run, varargin)
     R.frictionOnly.p0 = pFric0;
     R.frictionOnly.p = pFric;
     R.frictionOnly.singularValues = sFric;
-    R.frictionOnly.history = histFric;
+    R.frictionOnly.resnorm = resnormFric;
+    R.frictionOnly.exitflag = exitflagFric;
+    R.frictionOnly.output = outputFric;
 
     R.full.p0 = pFull0;
     R.full.H = HFull;
@@ -201,12 +219,14 @@ function R = sysidDP(run, varargin)
     R.reduced.p = pRed;
     R.reduced.H = HRed;
     R.reduced.singularValues = sRed;
-    R.reduced.history = histRed;
+    R.reduced.resnorm = resnormRed;
+    R.reduced.exitflag = exitflagRed;
+    R.reduced.output = outputRed;
 
     if o.Plot
         makePlots(t, X, X0, X1, dt, pFric, pRed, ...
                   o.m1, o.m2, L1, L2, o.g, ...
-                  sFric, sFull, sRed, histFric, histRed, name);
+                  sFric, sFull, sRed, name);
     end
 end
 
@@ -372,69 +392,26 @@ end
 
 
 %% ========================================================================
-%  GAUSS-NEWTON NONLINEAR LEAST SQUARES
+%  NONLINEAR LEAST SQUARES
 %  ========================================================================
-
-function [p, hist] = gaussNewton(prediction, y, p0, maxIter, tol, fdStep)
-%GAUSSNEWTON  Solve min_p 1/2 ||y - prediction(p)||^2.
 %
-% Let
+% lsqnonlin minimizes the sum of squared residuals.  For a residual
 %
-%       r = y - prediction(p)
-%       H = d prediction(p) / dp
+%       r(p) = y - prediction(p),
 %
-% Then
+% the Gauss-Newton linearization gives
 %
-%       r(p + dp) ~= r(p) - H*dp
+%       r(p + dp) ~= r(p) - H*dp,
 %
-% and the Gauss-Newton step solves
-%
-%       min_dp  1/2 ||r - H*dp||^2.
-%
-% The normal equations are
+% where H = d prediction / dp.  The corresponding normal equations are
 %
 %       (H'*H)*dp = H'*r.
 %
-% MATLAB's backslash solves the least-squares problem directly, so we use
+% Rather than implementing this iteration ourselves, we call lsqnonlin.
+% MATLAB finite-differences the residual internally and handles the
+% nonlinear least-squares iterations for us.  We use its
+% Levenberg-Marquardt algorithm, which is closely related to Gauss-Newton.
 %
-%       dp = H \ r
-%
-% rather than explicitly forming H'*H.
-
-    p = p0(:);
-    hist.cost = nan(maxIter+1,1);
-    hist.step = nan(maxIter,1);
-
-    fprintf('\nGauss-Newton iterations\n');
-    fprintf(' iter          cost          ||dp||\n');
-
-    for iter = 1:maxIter
-        yhat = prediction(p);
-        r = y - yhat;
-        H = finiteDifferenceJacobian(prediction, p, fdStep);
-
-        cost = 0.5*(r'*r);
-        dp = H \ r;
-
-        hist.cost(iter) = cost;
-        hist.step(iter) = norm(dp);
-
-        fprintf(' %3d    %12.5e    %10.3e\n', iter, cost, norm(dp));
-
-        p = p + dp;
-
-        if norm(dp) <= tol*(1 + norm(p))
-            break
-        end
-    end
-
-    yhat = prediction(p);
-    r = y - yhat;
-    hist.cost(iter+1) = 0.5*(r'*r);
-    hist.cost = hist.cost(1:iter+1);
-    hist.step = hist.step(1:iter);
-end
-
 
 %% ========================================================================
 %  DATA LOADING AND PLOTS
@@ -493,7 +470,7 @@ end
 
 function makePlots(t, X, X0, X1, dt, pFric, pRed, ...
                    m1, m2, L1, L2, g, ...
-                   sFric, sFull, sRed, histFric, histRed, name)
+                   sFric, sFull, sRed, name)
 
     figure('Name', 'Parameter Jacobian singular values');
     semilogy(1:numel(sFric), sFric, 'o-', ...
@@ -504,15 +481,6 @@ function makePlots(t, X, X0, X1, dt, pFric, pRed, ...
     ylabel('singular value');
     legend('friction only', 'full physical', 'reduced', 'Location', 'best');
     title('Singular values of H');
-
-    figure('Name', 'Gauss-Newton convergence');
-    semilogy(0:numel(histFric.cost)-1, histFric.cost, 'o-', ...
-             0:numel(histRed.cost)-1,  histRed.cost,  's-', 'LineWidth', 1.2);
-    grid on;
-    xlabel('Gauss-Newton iteration');
-    ylabel('1/2 ||r||^2');
-    legend('friction only', 'reduced model', 'Location', 'best');
-    title('One-step prediction loss');
 
     % One-step predictions after the friction-only fit.
     predF = @(x,h) rk4Step(x, pFric, h, ...
