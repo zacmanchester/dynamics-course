@@ -1,0 +1,367 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{enumitem}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{needspace}
+\usepackage{tikz}
+\usetikzlibrary{decorations.pathmorphing, decorations.pathreplacing, calc, arrows.meta}
+\usepackage[hidelinks]{hyperref}
+
+% Answer space for students (no-ops in the solutions file)
+\newcommand{\answerspace}[1]{\par\vspace{#1}}
+\newcommand{\exampagebreak}{\newpage}
+
+% Name line at the top of every page (first page included)
+\usepackage{fancyhdr}
+\setlength{\headheight}{14pt}
+\fancypagestyle{exam}{\fancyhf{}\renewcommand{\headrulewidth}{0pt}%
+  \fancyhead[R]{Name: \rule{2.8in}{0.4pt}}\fancyfoot[C]{\thepage}}
+\pagestyle{exam}
+\fancypagestyle{plain}{\pagestyle{exam}}
+
+\newcommand{\pts}[1]{\textbf{[#1 pts]}}
+
+% vector shorthands
+\newcommand{\bw}{\boldsymbol{\omega}}
+\newcommand{\bh}{\mathbf{h}}
+\newcommand{\bJ}{\mathbf{J}}
+\newcommand{\bQ}{\mathbf{Q}}
+\newcommand{\bq}{\mathbf{q}}
+\newcommand{\bu}{\mathbf{u}}
+\newcommand{\bB}{\mathbf{B}}
+\newcommand{\bM}{\mathbf{M}}
+\newcommand{\br}{\mathbf{r}}
+\newcommand{\bv}{\mathbf{v}}
+\newcommand{\brho}{\boldsymbol{\rho}}
+\newcommand{\xh}{\hat{\mathbf{x}}}
+\newcommand{\yh}{\hat{\mathbf{y}}}
+\newcommand{\zh}{\hat{\mathbf{z}}}
+
+\title{16.07 Dynamics Practice Final Exam}
+\author{}
+\date{}
+
+\begin{document}
+
+\maketitle
+\vspace{-1.5cm}
+
+\noindent\textbf{Instructions.} This practice exam has the same format as the final: ten short questions (Part I) and two longer problems (Parts II and III), for a total of 100 points. Show your work on the longer problems to ensure you receive partial credit. For multiple-choice questions, circle one or more answers as each problem instructs, and give a one-sentence justification.
+
+
+% ==================================================================
+\section*{Part I: Short Questions \hfill (30 points)}
+% ==================================================================
+
+\begin{enumerate}[label=\textbf{I.\arabic*}, leftmargin=*, itemsep=1em]
+
+% ---------------- I.1 ----------------
+\item \pts{3} \textbf{Building a quaternion.} Using the quaternion conventions from class, which quaternion represents a rotation of $120^\circ$ about the axis $\hat{\mathbf{a}} = \tfrac{1}{\sqrt3}\,[1\;\;1\;\;1]^T$? Where does this rotation send $\xh$?
+
+\smallskip
+\begin{tabular}{@{}p{0.45\linewidth}p{0.45\linewidth}@{}}
+(A) $[\tfrac12\;\;\tfrac12\;\;\tfrac12\;\;\tfrac12]^T$ & (B) $[-\tfrac12\;\;\tfrac12\;\;\tfrac12\;\;\tfrac12]^T$ \\[6pt]
+(C) $[0\;\;\tfrac{1}{\sqrt3}\;\;\tfrac{1}{\sqrt3}\;\;\tfrac{1}{\sqrt3}]^T$ & (D) $[\tfrac{\sqrt3}{2}\;\;\tfrac{1}{2\sqrt3}\;\;\tfrac{1}{2\sqrt3}\;\;\tfrac{1}{2\sqrt3}]^T$
+\end{tabular}
+\answerspace{1.3in}
+
+% ---------------- I.2 ----------------
+\item \pts{3} \textbf{Integrating quaternions.} Applying forward Euler to the quaternion kinematics $\dot\bq = \tfrac12\,L(\bq)\,H\,\bw = \tfrac12\,R(H\bw)\,\bq$ gives
+\[
+\bq_{k+1} = \Big(\mathbf{I} + \tfrac{h}{2}\,R(H\bw)\Big)\,\bq_k .
+\]
+If $\lVert\bq_k\rVert = 1$, what is true of $\bq_{k+1}$? \emph{Hint:} $R(H\bw)$ is skew-symmetric, and $R(H\bw)^TR(H\bw) = \lVert\bw\rVert^2\,\mathbf{I}_4$. Then suggest one way to fix the problem.
+
+\smallskip
+\begin{tabular}{@{}p{0.45\linewidth}p{0.45\linewidth}@{}}
+(A) It is still a unit quaternion. & (B) Its norm is slightly greater than 1. \\[2pt]
+(C) Its norm is slightly less than 1. & (D) Its norm is exactly 0.
+\end{tabular}
+\answerspace{1.4in}
+\exampagebreak
+
+% ---------------- I.3 ----------------
+\item \pts{3} \textbf{Quadrotor actuation.} A quadrotor's four rotors each push along the body axis $\hat b_3$, and each one also produces a small yaw torque from rotor drag. What is the rank of its $6\times4$ input Jacobian $\bB$? Name one thing the quadrotor cannot do directly with its rotors.
+
+\smallskip
+\begin{tabular}{@{}p{0.2\linewidth}p{0.2\linewidth}p{0.2\linewidth}p{0.2\linewidth}@{}}
+(A) 2 & (B) 3 & (C) 4 & (D) 6
+\end{tabular}
+\answerspace{1.0in}
+
+% ---------------- I.4 ----------------
+\item \pts{3} \textbf{Is full rank enough?} A small spacecraft has three thrusters, all acting through its center of mass, pushing along $+\hat b_1$, $+\hat b_2$, and $+\hat b_3$. The force part of its input Jacobian is $\mathbf{I}_3$, which has full rank 3. Can these thrusters produce any desired force?
+
+\smallskip
+\begin{enumerate}[label=(\Alph*), nosep, leftmargin=2.2em]
+    \item Yes, because the force Jacobian has full rank.
+    \item No, because they can't produce a force with a negative component, such as $-\hat b_1$.
+    \item No, because the thrusters produce no torque.
+    \item Yes, as long as the thrust limits $u_{\max}$ are large enough.
+\end{enumerate}
+\answerspace{1.0in}
+
+% ---------------- I.5 ----------------
+\item \pts{3} \textbf{Integrator accuracy.}
+\begin{enumerate}[label=(\alph*)]
+    \item With step size $h$, the classic fourth-order Runge--Kutta method (RK4) gives an error $E$ after a fixed simulation time. What error would you expect with step size $h/2$? \\[2pt]
+    \begin{tabular}{@{}p{0.2\linewidth}p{0.2\linewidth}p{0.2\linewidth}p{0.2\linewidth}@{}}
+    (A) $E/2$ & (B) $E/4$ & (C) $E/8$ & (D) $E/16$
+    \end{tabular}
+    \item Forward Euler applied to an undamped oscillator, $\ddot x + \omega^2x = 0$, multiplies the energy by the same factor every step. Is that factor greater than, equal to, or less than 1?
+\end{enumerate}
+\answerspace{0.9in}
+\exampagebreak
+
+% ---------------- I.6 ----------------
+\item \pts{3} \textbf{Kepler's laws.}
+\begin{enumerate}[label=(\alph*)]
+    \item A satellite's semimajor axis is increased by a factor of 4. By what factor does its orbital period change? \\[2pt]
+    \begin{tabular}{@{}p{0.2\linewidth}p{0.2\linewidth}p{0.2\linewidth}p{0.2\linewidth}@{}}
+    (A) 2 & (B) 4 & (C) 8 & (D) 16
+    \end{tabular}
+    \item In an elliptical orbit with perigee radius $r_p$ and apogee radius $r_a$, what is the ratio $v_p/v_a$ of the speeds at perigee and apogee?
+\end{enumerate}
+\answerspace{1.0in}
+
+% ---------------- I.7 ----------------
+\item \pts{3} \textbf{The drag paradox.} Atmospheric drag slowly lowers a satellite's nearly circular orbit. As this happens, what happens to the satellite's speed?
+
+\smallskip
+\begin{tabular}{@{}p{0.2\linewidth}p{0.2\linewidth}p{0.3\linewidth}@{}}
+(A) It increases & (B) It decreases & (C) It stays the same
+\end{tabular}
+\answerspace{1.0in}
+
+% ---------------- I.8 ----------------
+\item \pts{3} \textbf{Conserved in the three-body problem.} In the circular restricted three-body problem, which of these quantities are conserved for the spacecraft? \textbf{Circle all that apply.}
+
+\smallskip
+\begin{enumerate}[label=(\Alph*), nosep, leftmargin=2.2em]
+    \item Its kinetic plus potential energy, computed in the inertial frame.
+    \item Its angular momentum about the barycenter.
+    \item The Jacobi constant.
+\end{enumerate}
+\answerspace{1.1in}
+\exampagebreak
+
+% ---------------- I.9 ----------------
+\item \pts{3} \textbf{Least squares by hand.} Fit the line $y = a\,t + b$ to the three data points $(t, y) = (0, 1)$, $(1, 2)$, and $(2, 4)$ using linear least squares, $\mathbf{z} = (H^TH)^{-1}H^T\mathbf{y}$ with $\mathbf{z} = [a\;\;b]^T$. Write out $H$ and find $a$ and $b$.
+\answerspace{2.2in}
+
+% ---------------- I.10 ----------------
+\item \pts{3} \textbf{Camera noise.} In the double-pendulum lab, each angle is measured from the video with independent noise of standard deviation $\sigma_\theta$, and the angular rate is estimated by finite differences, $\dot\theta_k \approx (\theta_{k+1} - \theta_k)/\Delta t$. If you double the camera's frame rate, what happens to the noise in the rate estimate?
+
+\smallskip
+\begin{tabular}{@{}p{0.18\linewidth}p{0.28\linewidth}p{0.18\linewidth}p{0.22\linewidth}@{}}
+(A) It halves & (B) It stays the same & (C) It doubles & (D) It quadruples
+\end{tabular}
+\answerspace{1.5in}
+
+\end{enumerate}
+
+% ==================================================================
+\newpage
+\section*{Part II: A Gravity-Gradient Satellite \hfill (35 points)}
+% ==================================================================
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[scale=1.0, >={Stealth[length=2.2mm]}]
+    % Earth (not to scale) and the orbit
+    \coordinate (E) at (-5.2,0);
+    \shade[ball color=blue!35] (E) circle (1.5);
+    \node[font=\small, anchor=north] at ($(E)+(0,-1.55)$) {Earth};
+    \draw[dashed, gray] ($(E)+(-28:5.2)$) arc[start angle=-28, end angle=30, radius=5.2];
+    \node[gray, font=\small, anchor=west] at ($(E)+(-26:5.25)$) {orbit};
+
+    % Radius R0 and orbital rate
+    \draw[->, thick] (E) -- (0,0) node[pos=0.62, below] {$R_0$};
+    \draw[->, thick] ($(E)+(10:1.85)$) arc[start angle=10, end angle=50, radius=1.85];
+    \node at ($(E)+(32:2.25)$) {$n$};
+
+    % Hill-frame axes at the center of mass
+    \draw[->, thick, gray] (0,0) -- (2.4,0) node[right, black] {$\xh$ (radial)};
+    \draw[->, thick, gray] (0,0) -- (0,2.2) node[above, black] {$\yh$ (along-track)};
+
+    % Dumbbell at angle theta from the local vertical
+    \def\th{35}
+    \draw[line width=1.6pt] ({-1.6*cos(\th)},{-1.6*sin(\th)}) -- ({1.6*cos(\th)},{1.6*sin(\th)});
+    \shade[ball color=gray!50] ({1.6*cos(\th)},{1.6*sin(\th)}) circle (0.17);
+    \shade[ball color=gray!50] ({-1.6*cos(\th)},{-1.6*sin(\th)}) circle (0.17);
+    \node[font=\small] at ({1.6*cos(\th)+0.35},{1.6*sin(\th)+0.2}) {$m$};
+    \node[font=\small] at ({-1.6*cos(\th)-0.35},{-1.6*sin(\th)-0.2}) {$m$};
+    \draw[decorate, decoration={brace, amplitude=4pt}] ({-0.22*sin(\th)},{0.22*cos(\th)}) -- ({1.6*cos(\th)-0.22*sin(\th)},{1.6*sin(\th)+0.22*cos(\th)});
+    \node at ({0.8*cos(\th)-0.5*sin(\th)},{0.8*sin(\th)+0.5*cos(\th)}) {$\ell$};
+
+    % Angle theta
+    \draw[->, thick] (0.75,0) arc[start angle=0, end angle=\th, radius=0.75];
+    \node at ({1.0*cos(\th/2)},{1.0*sin(\th/2)-0.05}) {$\theta$};
+
+    % Center of mass
+    \filldraw[fill=white, thick] (0,0) circle (3pt);
+    \fill (0,0) circle (1.2pt);
+    \node[font=\small] at (-0.35,0.3) {$O$};
+\end{tikzpicture}
+\caption{A dumbbell satellite in a circular orbit, shown in the Hill frame (with $\zh$ out of the page). The angle $\theta$ is measured from the local vertical $\xh$ to the rod. Drawing not to scale.}
+\label{fig:dumbbell}
+\end{figure}
+
+\noindent Some satellites use a long boom to keep one face pointed at the Earth, with no thrusters or reaction wheels at all. Let's see why that works. We'll model the satellite as a rigid dumbbell: two point masses $m$, connected by a massless rod of length $2\ell$, whose center of mass $O$ moves in a circular orbit of radius $R_0$ with mean motion $n = \sqrt{\mu/R_0^3}$. Assume the orbit of the center of mass is not affected by the satellite's attitude.
+
+We'll describe the motion in the rotating \emph{Hill frame} $H$, centered at $O$: $\xh$ points radially away from the Earth's center, $\yh$ points along-track, $\zh$ is along the orbit normal, and the frame rotates at ${}^{N}\bw^{H} = n\,\zh$. The rod stays in the orbit plane, at angle $\theta$ from $\xh$ (Fig.~\ref{fig:dumbbell}), so the two masses are at
+\[
+\br_{\pm} = \pm\,\ell\,\big(\cos\theta\,\xh + \sin\theta\,\yh\big)
+\]
+relative to $O$. For a point at $(x, y, z)$ relative to $O$, at distance $\rho$ from the Earth's center, you may use the second-order expansion
+\[
+\frac{\mu}{\rho} \approx n^2R_0^2 - n^2R_0\,x + \tfrac12 n^2\big(2x^2 - y^2 - z^2\big).
+\]
+When you need numbers in part (f), use an orbital period of 93 minutes and $\sqrt3 \approx 1.73$.
+
+\exampagebreak
+\begin{enumerate}[label=(\alph*)]
+
+\item \pts{6} \textbf{Kinetic energy.} What is the rod's angular velocity relative to the inertial frame? Show that the kinetic energy of the dumbbell is
+\[
+T = m\ell^2\,(\dot\theta + n)^2 + \text{const}.
+\]
+\emph{Hint:} write each mass's inertial velocity as the velocity of $O$ plus its velocity relative to $O$.
+\answerspace{3.0in}
+
+\item \pts{8} \textbf{Gravity-gradient potential.} Using the expansion above, show that the gravitational potential energy of the dumbbell is
+\[
+V = -\,m\,n^2\ell^2\left(3\cos^2\theta - 1\right) + \text{const}.
+\]
+Why do the terms linear in $x$ cancel?
+\answerspace{3.2in}
+
+\exampagebreak
+
+\item \pts{4} \textbf{The Lagrangian.} Write the Lagrangian $\mathcal{L} = T - V$. One term is linear in $\dot\theta$. Explain why it does not affect the equation of motion.
+\answerspace{2.4in}
+
+\item \pts{7} \textbf{Equation of motion.} Apply the Euler--Lagrange equation to show that
+\[
+\ddot\theta = -3n^2\sin\theta\cos\theta .
+\]
+\answerspace{3.0in}
+
+\exampagebreak
+
+\item \pts{5} \textbf{Equilibria and stability.} Find all of the equilibria for $\theta \in (-\pi, \pi]$, and determine whether each one is stable or unstable. Describe each physically.
+\answerspace{3.2in}
+
+\item \pts{5} \textbf{Libration period.} Find the frequency of small oscillations (\emph{librations}) about the stable equilibrium, and compare their period with the orbital period. For an orbital period of 93 minutes, how long is one libration?
+\answerspace{2.4in}
+
+\end{enumerate}
+
+% ==================================================================
+\newpage
+\section*{Part III: Steering a Quadrotor \hfill (35 points)}
+% ==================================================================
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[scale=1.3, >={Stealth[length=2.2mm]}]
+    % Top view: b1 right, b2 up, b3 out of the page
+    \def\L{1.6}
+    \draw[line width=3pt, gray!60] (-\L,0) -- (\L,0);
+    \draw[line width=3pt, gray!60] (0,-\L) -- (0,\L);
+    \filldraw[fill=gray!40, draw=black, thick] (-0.3,-0.3) rectangle (0.3,0.3);
+
+    % Rotors: number, position, spin direction (ccw = +1 yaw reaction label)
+    \foreach \x/\y/\k/\dir in {\L/0/1/1, 0/\L/2/-1, -\L/0/3/1, 0/-\L/4/-1}{
+        \draw[thick, fill=gray!10, fill opacity=0.7] (\x,\y) circle (0.55);
+        \filldraw (\x,\y) circle (1.5pt);
+        \ifnum\dir=1
+            \draw[->, thick, blue!60!black] ($(\x,\y)+(0.4,0.12)$) arc[start angle=15, end angle=165, radius=0.42];
+        \else
+            \draw[->, thick, red!70!black] ($(\x,\y)+(-0.4,0.12)$) arc[start angle=165, end angle=15, radius=0.42];
+        \fi
+        \node[font=\small] at ($(\x,\y)+(0.55,0.55)$) {\k};
+    }
+
+    % Body axes
+    \draw[->, thick] (0,0) -- (2.8,0) node[right] {$\hat b_1$};
+    \draw[->, thick] (0,0) -- (0,2.7) node[above] {$\hat b_2$};
+    \draw[thick, fill=white] (0,0) circle (4pt);
+    \fill (0,0) circle (1.3pt);
+    \node[font=\small, anchor=east] at (-0.55,-1.0) {$\hat b_3$ out of page};
+
+    % Arm length
+    \draw[<->] (0.05,0.85) -- (\L,0.85) node[midway, above, font=\small] {$\ell$};
+    \draw[dotted] (\L,0.55) -- (\L,0.95);
+\end{tikzpicture}
+\caption{Top view of the quadrotor. Each rotor pushes along $+\hat b_3$ (out of the page). The arrows show which way each rotor's drag twists the body: rotors 1 and 3 produce a $+\hat b_3$ yaw torque, and rotors 2 and 4 a $-\hat b_3$ yaw torque.}
+\label{fig:quad}
+\end{figure}
+
+\noindent A quadrotor has mass $m = 1$~kg and principal inertia matrix $\bJ = \operatorname{diag}(0.005,\ 0.005,\ 0.01)$~kg\,m$^2$ about its center of mass $O$. Its four rotors are at the ends of arms of length $\ell = 0.2$~m along $\pm\hat b_1$ and $\pm\hat b_2$ (Fig.~\ref{fig:quad}). Rotor $i$ produces a thrust $u_i$ along $+\hat b_3$, with $0 \le u_i \le 5$~N, and its drag also produces a yaw torque $s_i\,\kappa\,u_i\,\hat b_3$, with $\kappa = 0.01$~m:
+
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+Rotor $i$ & ${}^{B}\br_i$ (m) & Thrust direction & Yaw torque sign $s_i$ \\
+\midrule
+1 & $[\;\;\,0.2\;\;\;\;\;\;0\;\;\;\;0]^T$ & $+\hat b_3$ & $+1$ \\
+2 & $[\;\;\;\;\;0\;\;\;\;\;0.2\;\;\;0]^T$ & $+\hat b_3$ & $-1$ \\
+3 & $[-0.2\;\;\;\;\;\;0\;\;\;\;0]^T$ & $+\hat b_3$ & $+1$ \\
+4 & $[\;\;\;\;\;0\;\;\;-0.2\;\;\;0]^T$ & $+\hat b_3$ & $-1$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent We'll write the rotor thrusts as $\bu = [u_1\;\;u_2\;\;u_3\;\;u_4]^T$ and use $g = 10$~m/s$^2$.
+
+\exampagebreak
+\begin{enumerate}[label=(\alph*)]
+
+\item \pts{8} \textbf{Input Jacobian.} Find the force and torque that each rotor applies to the quadrotor, and assemble the $6\times4$ input Jacobian $\bB$ such that ${}^{B}\mathbf{w} = \big[{}^{B}\mathbf{F}^T\;\;{}^{B}\boldsymbol{\tau}^T\big]^T = \bB\,\bu$. What is the rank of $\bB$ (i.e., how many degrees of freedom can the rotors actuate)? Which components of the force and torque can't the rotors produce?
+\answerspace{3.2in}
+
+\item \pts{4} \textbf{Hover.} What rotor thrusts let the quadrotor hover in place, level, with no torque?
+\answerspace{2.2in}
+
+\exampagebreak
+
+\item \pts{8} \textbf{Yawing while hovering.} The quadrotor wants to yaw while it keeps hovering: total thrust $mg$, no roll or pitch torque, and yaw torque $\tau_3$.
+\begin{enumerate}[label=(\roman*)]
+    \item Show that the rotor thrusts must take the form $u_1 = u_3 = 2.5 + \Delta$ and $u_2 = u_4 = 2.5 - \Delta$, and find $\tau_3$ in terms of $\Delta$.
+    \item Find the rotor thrusts for $\tau_3 = 0.05$~N\,m.
+    \item What is the largest yaw torque the quadrotor can produce while hovering? What limits it?
+\end{enumerate}
+\answerspace{3.4in}
+
+\item \pts{4} \textbf{Spinning up.} Starting from rest, the quadrotor applies its maximum yaw torque while hovering. Write Euler's equation for this case. What is its angular acceleration? How long does it take to reach a yaw rate of $2$~rad/s, and how far has it turned by then?
+\answerspace{2.4in}
+
+\exampagebreak
+
+\item \pts{5} \textbf{Attitude.} Using the quaternion conventions from class, the quadrotor starts at the identity quaternion, $\bq = [1\;\;0\;\;0\;\;0]^T$, and yaws by $180^\circ$ about $\hat b_3$.
+\begin{enumerate}[label=(\roman*)]
+    \item What is its quaternion after the $180^\circ$ yaw?
+    \item Find the corresponding rotation matrix. \emph{Hint:} in the notation from class, the rotation matrix is $\bQ(\bq) = H^{T}L(\bq)\,R(\bq)^{T}H$. For a unit quaternion $\bq = [s\;\;\mathbf{v}^T]^T$, this is equal to
+    \[
+    \bQ(\bq) = H^{T}L(\bq)\,R(\bq)^{T}H = \mathbf{I} + 2s\,S(\mathbf{v}) + 2\,S(\mathbf{v})^2,
+    \]
+    where $S(\cdot)$ is the cross-product matrix.
+    \item If it keeps going to $360^\circ$, what is its quaternion? Is its attitude different from the start?
+\end{enumerate}
+\answerspace{3.2in}
+
+\item \pts{6} \textbf{Gyroscopic coupling.} Suppose that at some instant the quadrotor is rolling and yawing at the same time, with ${}^{B}\bw = [1\;\;0\;\;2]^T$~rad/s, and the rotors produce no torque.
+\begin{enumerate}[label=(\roman*)]
+    \item Use Euler's equation to find $\dot\omega_2$ at that instant.
+    \item Can the rotors cancel this pitch acceleration while still hovering? If so, how should they change their thrusts?
+\end{enumerate}
+\answerspace{3.2in}
+
+\end{enumerate}
+
+\end{document}
