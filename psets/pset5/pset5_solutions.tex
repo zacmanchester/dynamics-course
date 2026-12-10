@@ -1,0 +1,284 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\lstset{
+  language=Python,
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{blue!60!black}\bfseries,
+  commentstyle=\color{gray!70!black},
+  stringstyle=\color{orange!70!black},
+  frame=single, rulecolor=\color{gray!40},
+  columns=fullflexible, keepspaces=true,
+  xleftmargin=1em, xrightmargin=1em, aboveskip=6pt, belowskip=6pt
+}
+
+\title{16.07 Dynamics Problem Set 5 Solutions}
+\author{}
+\date{}
+
+% vector / matrix shorthands
+\newcommand{\Bw}{{}^{B}\boldsymbol{\omega}}
+\newcommand{\Bwd}{{}^{B}\boldsymbol{\omega}_d}
+\newcommand{\Nht}{{}^{N}\mathbf{h}_{\text{tot}}}
+\newcommand{\bJ}{\mathbf{J}}
+\newcommand{\bQ}{\mathbf{Q}}
+\newcommand{\bq}{\mathbf{q}}
+\newcommand{\bx}{\mathbf{x}}
+
+\begin{document}
+
+\maketitle
+\vspace{-1.5cm}
+
+\noindent All quantities are in centimeter--gram--second (CGS) units, with $g = 981$~cm/s$^2$. Quaternions follow the conventions from class: $\bq = [q_s;\ \mathbf{q}_v]$ (Hamilton, scalar first), $\bq_2\otimes\bq_1 = L(\bq_2)\,\bq_1 = R(\bq_1)\,\bq_2$, $H = [\mathbf{0}_{1\times3};\ \mathbf{I}_3]$, and $\bQ(\bq) = H^{T}L(\bq)\,R(\bq)^{T}H$.
+
+\section*{Part 1: Error Analysis of the Bifilar Pendulum Lab}
+
+\emph{Note to graders:} every group has its own lab data, so the numbers below are a worked example using representative data. Check each group's work for the method and for internal consistency, not for these particular values. The general formulas are boxed.
+
+\subsection*{Example data}
+
+\begin{center}
+\begin{tabular}{lc@{\hspace{2.5em}}lcc}
+\toprule
+Quantity & Value & Trial & $t$ for 10 cycles (s) & $P = t/10$ (s) \\
+\midrule
+$m$ & 968.4~g & 1 & 32.41 & 3.241 \\
+$\ell$ & 199.6~cm & 2 & 32.18 & 3.218 \\
+$2d$ & 15.1~cm & 3 & 32.55 & 3.255 \\
+$d$ & 7.55~cm & & & \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection*{Measured Inertia and Its Uncertainty}
+
+\subsubsection*{(a) Measured inertia}
+
+The average period is
+\[
+\bar P = \frac{3.241 + 3.218 + 3.255}{3} = 3.238~\text{s},
+\]
+and the measured moment of inertia is
+\[
+J = \frac{m g d^2 \bar P^2}{4\pi^2\ell} = \frac{(968.4)(981)(7.55)^2(3.238)^2}{4\pi^2(199.6)} = \boxed{72{,}050~\text{g\,cm}^2}
+\]
+
+\subsubsection*{(b) Error propagation}
+
+The partial derivatives of $J = mgd^2P^2/(4\pi^2\ell)$ are
+\[
+\frac{\partial J}{\partial d} = \frac{2J}{d},
+\qquad
+\frac{\partial J}{\partial \ell} = -\frac{J}{\ell},
+\qquad
+\frac{\partial J}{\partial P} = \frac{2J}{P}.
+\]
+Combining the independent errors in quadrature, and dividing by $J$,
+\[
+\boxed{\sigma_J = \sqrt{\left(\frac{2J}{d}\,\sigma_d\right)^2 + \left(\frac{J}{\ell}\,\sigma_\ell\right)^2 + \left(\frac{2J}{P}\,\sigma_P\right)^2}
+\quad\Longleftrightarrow\quad
+\frac{\sigma_J}{J} = \sqrt{\left(2\frac{\sigma_d}{d}\right)^2 + \left(\frac{\sigma_\ell}{\ell}\right)^2 + \left(2\frac{\sigma_P}{P}\right)^2}}
+\]
+Each fractional error is weighted by the exponent of its variable in $J$. Because $d$ and $P$ appear squared, their fractional errors count twice, while $\ell$ appears to the first power and counts once.
+
+\subsubsection*{(c) Timing a single period}
+
+With $\sigma_d = 0.05$~cm, $\sigma_\ell = 0.1$~cm, and $\sigma_P = 0.1$~s, the fractional uncertainties are $\sigma_d/d = 0.66\%$, $\sigma_\ell/\ell = 0.05\%$, and $\sigma_P/P = 3.1\%$. The contributions to $\sigma_J$ are:
+\begin{center}
+\begin{tabular}{lcc}
+\toprule
+Measurement & Contribution to $\sigma_J$ (g\,cm$^2$) & Fraction of $J$ \\
+\midrule
+Separation, $d$: $\;2J\sigma_d/d$ & 954 & 1.32\% \\
+Length, $\ell$: $\;J\sigma_\ell/\ell$ & 36 & 0.05\% \\
+Period, $P$: $\;2J\sigma_P/P$ & 4{,}450 & 6.18\% \\
+\midrule
+\textbf{Total} & $\mathbf{4{,}550}$ & \textbf{6.3\%} \\
+\bottomrule
+\end{tabular}
+\end{center}
+The timing error dominates: it has the largest fractional uncertainty, and it is doubled because $P$ appears squared.
+
+\subsubsection*{(d) Timing 10 periods}
+
+The $\pm0.1$~s stopwatch error applies to the whole 10-cycle interval, so dividing by 10 gives $\sigma_P = 0.01$~s for a single trial. The contributions become:
+\begin{center}
+\begin{tabular}{lcc}
+\toprule
+Measurement & Contribution to $\sigma_J$ (g\,cm$^2$) & Fraction of $J$ \\
+\midrule
+Separation, $d$ & 954 & 1.32\% \\
+Length, $\ell$ & 36 & 0.05\% \\
+Period, $P$ & 445 & 0.62\% \\
+\midrule
+\textbf{Total} & $\mathbf{1{,}054}$ & \textbf{1.5\%} \\
+\bottomrule
+\end{tabular}
+\end{center}
+Yes, the dominant source of error has changed: the separation measurement now contributes about twice as much as the timing. Timing $N$ cycles gives a timing contribution of $2(0.1)/(N\bar P)$, which equals the separation contribution $2\sigma_d/d$ when
+\[
+N = \frac{(0.1~\text{s})\,d}{\sigma_d\,\bar P} = \frac{(0.1)(7.55)}{(0.05)(3.238)} \approx 4.7 .
+\]
+So timing about \textbf{5 cycles} is enough for the timing error to stop being the largest contribution.
+
+\subsubsection*{(e) Checking the timing uncertainty}
+
+The sample standard deviation of the three 10-cycle times is $s_t = 0.187$~s, so the sample standard deviation of the three periods is $s_P = s_t/10 = 0.0187$~s. This is about $1.9\times$ the assumed $\sigma_P = 0.01$~s (equivalently, the scatter in $t$ is about $1.9\times$ the assumed $\pm0.1$~s). For this group, the assumed stopwatch uncertainty was \textbf{optimistic}. Real reaction-time scatter, slightly different starting amplitudes, and occasional sway all add to it.
+
+Averaging the $N = 3$ trials gives
+\[
+\sigma_{\bar P} = \frac{s_P}{\sqrt{3}} = \frac{0.0187}{\sqrt3} = \boxed{0.011~\text{s}}
+\]
+\emph{Note to graders:} students may compare $s_t$ with $0.1$~s or $s_P$ with $0.01$~s; both comparisons are equivalent. With only three trials, $s_P$ is itself quite uncertain, so a factor of 2 either way is not unusual. Students who instead use the assumed value, $\sigma_{\bar P} = 0.01/\sqrt3 = 0.0058$~s, should get full credit if they justify the choice.
+
+\subsubsection*{(f) Final result}
+
+With $\sigma_{\bar P} = 0.0108$~s, the timing contribution is $2J\sigma_{\bar P}/\bar P = 480$~g\,cm$^2$ (0.67\%), and
+\[
+\sigma_J = \sqrt{954^2 + 36^2 + 480^2} = 1{,}069~\text{g\,cm}^2 \quad (1.5\%),
+\]
+so
+\[
+\boxed{J = (7.21 \pm 0.11)\times10^4~\text{g\,cm}^2}
+\]
+The uncertainty is known to about one significant figure, so reporting $J$ to the nearest $10^3$~g\,cm$^2$ (three significant figures) is appropriate.
+
+\subsection*{Comparison With the Predicted Inertia}
+
+\subsubsection*{(g) Predicted inertia}
+
+If the printed object has the nominal dimensions from Problem Set 3 and uniform density, then changing its total mass from 972.8~g to the measured $m$ scales every box's mass, and therefore every term in the inertia, by the same factor $m/972.8$. The center of mass and the vectors $\mathbf{r}_1$ and $\mathbf{r}_2$ are unchanged. Starting from $J_{zz} = 69{,}086$~g\,cm$^2$ in Problem Set 3,
+\[
+J_{\text{pred}} = 69{,}086 \times \frac{968.4}{972.8} = \boxed{68{,}770~\text{g\,cm}^2}
+\]
+\emph{Note to graders:} students who measured their object's dimensions and found them different from nominal should redo the Problem Set 3, Problem 1 calculation with those dimensions and their measured mass spread uniformly through the volume.
+
+\subsubsection*{(h) Agreement}
+
+\[
+J - J_{\text{pred}} = 72{,}050 - 68{,}770 = 3{,}280~\text{g\,cm}^2 \quad (4.8\%~\text{of}~J_{\text{pred}}),
+\qquad
+\frac{J - J_{\text{pred}}}{\sigma_J} = \frac{3{,}280}{1{,}069} \approx 3.1 .
+\]
+The measurement is about $3\sigma$ above the prediction, so it is \textbf{not} consistent within its uncertainty. Random measurement errors are unlikely to explain the gap, which points to a systematic effect. The most likely cause is that the uniform-density assumption is wrong: a 3D printer prints solid perimeter walls and top and bottom layers around a partially hollow infill, so mass is concentrated near the outer surfaces, far from the axis, which makes the true $J$ larger than the uniform-density prediction. The mass of the knots and mounting hardware, and a slightly too-large twist amplitude, would also bias the measured $J$ high.
+
+\section*{Part 2: Simulating the T With Quaternions}
+
+\subsubsection*{(a) Quaternion kinematics}
+
+By the definition of the quaternion product, $\bq\otimes(H\Bw) = L(\bq)\,H\Bw = R(H\Bw)\,\bq$, so
+\[
+\dot\bq = \frac12\,R(H\Bw)\,\bq .
+\]
+The quaternion $H\Bw$ has scalar part $0$ and vector part $\Bw$, so
+\[
+R(H\Bw) = \begin{bmatrix} 0 & -\Bw^{T} \\ \Bw & -S(\Bw) \end{bmatrix}.
+\]
+Its transpose is
+\[
+R(H\Bw)^{T} = \begin{bmatrix} 0 & \Bw^{T} \\ -\Bw & -S(\Bw)^{T} \end{bmatrix} = \begin{bmatrix} 0 & \Bw^{T} \\ -\Bw & S(\Bw) \end{bmatrix} = -R(H\Bw),
+\]
+using $S(\Bw)^{T} = -S(\Bw)$. So $R(H\Bw)$ is skew-symmetric. Then
+\[
+\frac{d}{dt}\left(\bq^{T}\bq\right) = 2\,\bq^{T}\dot\bq = \bq^{T}R(H\Bw)\,\bq = 0,
+\]
+because $\mathbf{x}^{T}\mathbf{A}\,\mathbf{x} = 0$ for any skew-symmetric matrix $\mathbf{A}$ (the scalar equals its own transpose, $\mathbf{x}^{T}\mathbf{A}^{T}\mathbf{x} = -\mathbf{x}^{T}\mathbf{A}\,\mathbf{x}$). The exact dynamics therefore preserve $\lVert\bq\rVert$.
+
+\textbf{Constraints:} a rotation matrix must satisfy $\bQ^{T}\bQ = \mathbf{I}$. Since $\bQ^{T}\bQ$ is symmetric, this gives 6 independent constraints (3 unit-length columns and 3 orthogonality conditions), leaving $9 - 6 = 3$ degrees of freedom. A unit quaternion has a single constraint, $\lVert\bq\rVert = 1$, leaving $4 - 1 = 3$. Both match the 3 rotational degrees of freedom of a rigid body.
+
+\subsubsection*{(b) First-order ODE}
+
+With $\bx = [\bq;\ \Bw;\ \Bwd]$, the full dynamics are
+\[
+\dot\bx = \mathbf{f}(\bx) = \begin{bmatrix}
+\frac12\,L(\bq)\,H\,\Bw \\[3pt]
+\bJ^{-1}\left[C_d\left(\Bwd - \Bw\right) - \Bw\times\bJ\,\Bw\right] \\[3pt]
+\frac{1}{J_d}\left[-C_d\left(\Bwd - \Bw\right) - J_d\,\Bw\times\Bwd\right]
+\end{bmatrix}.
+\]
+A Python implementation:
+\begin{lstlisting}
+import numpy as np
+H = np.vstack([np.zeros((1, 3)), np.eye(3)])
+
+def S(x):                      # skew-symmetric cross-product matrix
+    return np.array([[0, -x[2], x[1]], [x[2], 0, -x[0]], [-x[1], x[0], 0]])
+
+def L(q):
+    s, v = q[0], q[1:]
+    return np.block([[np.array([[s]]), -v[None, :]],
+                     [v[:, None], s*np.eye(3) + S(v)]])
+
+def R(q):
+    s, v = q[0], q[1:]
+    return np.block([[np.array([[s]]), -v[None, :]],
+                     [v[:, None], s*np.eye(3) - S(v)]])
+
+def Q(q):                      # rotation matrix, B -> N
+    return H.T @ L(q) @ R(q).T @ H
+
+def f(t, x, J, Jd, Cd):
+    q, w, wd = x[:4], x[4:7], x[7:10]
+    tau = Cd * (wd - w)        # torque from the fluid on the body
+    qdot  = 0.5 * L(q) @ H @ w
+    wdot  = np.linalg.solve(J, tau - np.cross(w, J @ w))
+    wddot = (-tau - np.cross(w, Jd * wd)) / Jd
+    return np.concatenate([qdot, wdot, wddot])
+\end{lstlisting}
+\textbf{What changes:} only the attitude part of the state. The 9 entries of $\operatorname{vec}(\bQ)$ become the 4 entries of $\bq$, the kinematics $\dot\bQ = \bQ\,S(\Bw)$ become $\dot\bq = \frac12 L(\bq)H\Bw$, and the initial condition becomes $\bq(0) = [1;0;0;0]$. Any post-processing that uses $\bQ$, such as computing $\Nht$, calls $\bQ(\bq)$ instead of reshaping the state. \textbf{What stays the same:} the equations for $\Bw$ and $\Bwd$ are identical, because they are written in the body frame and don't depend on the attitude at all.
+
+\subsubsection*{(c) Simulate and compare}
+
+Figure~\ref{fig:runs} shows the three runs. In every run, the components of $\Nht$ stay constant: their relative drift over 900~s is about $10^{-5}$, at the level of the integration tolerance. The angular velocity behaves exactly as in Problem Set 4. The minor-axis and intermediate-axis runs leave their initial spin axes, wobble, and settle into pure spin about the major axis $\hat b_3$, with final rates $\omega_3 \approx 0.917$ and $1.280$~rad/s, respectively. The major-axis run stays at $\omega_3 \approx 2.00$~rad/s.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\textwidth]{fig_runs.pdf}
+\caption{Quaternion simulations. Left: components and magnitude of the total angular momentum in the inertial frame. Right: components of the body angular velocity. Rows: initial spin about the minor, intermediate, and major axes.}
+\label{fig:runs}
+\end{figure}
+
+Figure~\ref{fig:diff} compares the quaternion and rotation-matrix solutions for $\Bw$. \textbf{The two representations give the same results}, to within about $5\times10^{-5}$~rad/s at worst, and they \textbf{should}. The equations for $\Bw$ and $\Bwd$ don't depend on the attitude, so both versions integrate the same angular-velocity ODE. The small differences come only from the adaptive integrator choosing slightly different step sizes, because its error control also watches the attitude states, which differ between the two versions. The difference peaks in the minor-axis run near $t \approx 330$~s, when the body is moving away from its unstable spin and small errors are temporarily amplified. It stays tiny in the major-axis run, which never leaves its stable spin.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.78\textwidth]{fig_diff.pdf}
+\caption{Difference between the body angular velocities computed with the quaternion and rotation-matrix representations.}
+\label{fig:diff}
+\end{figure}
+
+\subsubsection*{(d) Quaternion norm}
+
+Figure~\ref{fig:norm} shows the norm error. With tolerances of $10^{-8}$, $\bigl|\lVert\bq\rVert - 1\bigr|$ grows slowly to about $5$--$8\times10^{-6}$ by 900~s. With the default tolerances, it reaches about 2--3\% in the minor- and intermediate-axis runs and 8\% in the major-axis run.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\textwidth]{fig_norm.pdf}
+\caption{Quaternion norm error. Left: all three runs with tolerances of $10^{-8}$. Right: the minor-axis run with tight tolerances, default tolerances, and default tolerances with renormalization every 10~s.}
+\label{fig:norm}
+\end{figure}
+
+\begin{itemize}
+    \item \textbf{Effect on $\bQ(\bq)$:} the integrator only keeps the local error within tolerance at each step. It doesn't know about the constraint $\lVert\bq\rVert = 1$, so small errors in the direction of $\bq$ itself accumulate over time. Writing $\bq = \lVert\bq\rVert\,\hat\bq$ with $\hat\bq$ a unit quaternion, and noting that $L$ and $R$ are linear in $\bq$,
+    \[
+    \bQ(\bq) = \lVert\bq\rVert^2\,\bQ(\hat\bq),
+    \qquad
+    \bQ(\bq)^{T}\bQ(\bq) = \lVert\bq\rVert^4\,\mathbf{I}.
+    \]
+    So $\bQ(\bq)$ is still a rotation, scaled by $\lVert\bq\rVert^2$. It points every vector in the right direction but stretches it by $\lVert\bq\rVert^2$. With a 2\% norm error, a vector such as $\Nht$ computed with $\bQ(\bq)$ would appear about 4\% too long, even though angular momentum is conserved. Unlike a drifted rotation matrix, a drifted quaternion never shears or skews vectors; it only scales them.
+
+    \item \textbf{Renormalization:} the fix is to divide by the norm, $\bq \leftarrow \bq/\lVert\bq\rVert$, which projects back onto the unit quaternions in one step. Re-orthogonalizing a drifted $\bQ$ requires something like a polar decomposition or Gram--Schmidt on a $3\times3$ matrix. Integrating with the default tolerances in 10~s chunks and renormalizing between chunks keeps the error bounded: in each chunk, it starts at zero and grows by at most about $3\times10^{-3}$ (median about $3\times10^{-4}$) before the next renormalization, instead of accumulating to about $2\%$. The remaining error is just the drift within one chunk, so shorter chunks (or renormalizing every step) keep it even smaller. Renormalization fixes the norm, but not the error in the direction of $\bq$, so tight tolerances are still needed for an accurate attitude.
+\end{itemize}
+
+\end{document}
