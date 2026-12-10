@@ -1,0 +1,238 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{graphicx}
+\usepackage{listings}
+\usepackage{xcolor}
+
+\title{16.07 Dynamics Problem Set 7 Solutions}
+\author{}
+\date{}
+
+% vector / matrix shorthands (same as the problem set)
+\newcommand{\bw}{\boldsymbol{\omega}}
+\newcommand{\Bw}{{}^{B}\boldsymbol{\omega}}
+\newcommand{\Bwd}{{}^{B}\dot{\boldsymbol{\omega}}}
+\newcommand{\bh}{\mathbf{h}}
+\newcommand{\bJ}{\mathbf{J}}
+\newcommand{\bA}{\mathbf{A}}
+\newcommand{\ba}{\mathbf{a}}
+\newcommand{\bq}{\mathbf{q}}
+\newcommand{\bx}{\mathbf{x}}
+\newcommand{\bu}{\mathbf{u}}
+\newcommand{\bB}{\mathbf{B}}
+\newcommand{\bM}{\mathbf{M}}
+\newcommand{\bI}{\mathbf{I}}
+\newcommand{\br}{\mathbf{r}}
+\newcommand{\bv}{\mathbf{v}}
+\newcommand{\bF}{\mathbf{F}}
+\newcommand{\Nr}{{}^{N}\mathbf{r}}
+\newcommand{\Nrd}{{}^{N}\dot{\mathbf{r}}}
+\newcommand{\Nrdd}{{}^{N}\ddot{\mathbf{r}}}
+\newcommand{\BB}{\bB_{F}}
+\newcommand{\BT}{\bB_{\tau}}
+\newcommand{\vrel}{\mathbf{v}_{\text{rel}}}
+\newcommand{\bomE}{\boldsymbol{\omega}_{\oplus}}
+\newcommand{\aJ}{{}^{N}\ba_{J_2}}
+\newcommand{\FD}{{}^{N}\bF_D}
+
+\lstset{basicstyle=\ttfamily\footnotesize, columns=fullflexible, keepspaces=true,
+    frame=single, rulecolor=\color{gray!60}, backgroundcolor=\color{gray!5},
+    xleftmargin=0.5em, xrightmargin=0.5em, aboveskip=0.6em, belowskip=0.6em,
+    breaklines=true, showstringspaces=false}
+
+\begin{document}
+
+\maketitle
+\vspace{-1.5cm}
+
+\noindent Notation and conventions are the same as in the Problem Set 6 solutions: quaternions are scalar-first, with $\dot\ba = \tfrac12\,G(\ba)\,\Bw$, and $\BB$ and $\BT$ are the force and torque rows of the input Jacobian $\bB$. Equation numbers (1)--(3) refer to the problem set. A complete Python reference implementation is given in the Appendix; all numerical results below were produced with it.
+
+\section*{Question 1: Perturbations in Low-Earth Orbit}
+
+\begin{enumerate}[label=(\alph*)]
+    \item \textbf{Equations of motion.} Adding the $J_2$ acceleration $\aJ(\Nr)$ from Eq.~(1) and the drag force $\FD(\Nr,\Nrd)$ from Eq.~(2) to Newton's 2nd law from Problem Set 6,
+    \[
+    m\,\Nrdd = -\frac{\mu m}{\lVert\Nr\rVert^3}\,\Nr + m\,\aJ(\Nr) + \bA(\ba)\,\BB\,\bu + \FD(\Nr,\Nrd),
+    \]
+    with
+    \[
+    \FD = -\frac12\,\rho\!\left(\lVert\Nr\rVert - R_\oplus\right) C_D\,A\,\lVert\vrel\rVert\,\vrel,
+    \qquad
+    \vrel = \Nrd - \bomE\times\Nr = \begin{bmatrix} \dot x + \omega_\oplus y \\ \dot y - \omega_\oplus x \\ \dot z \end{bmatrix}.
+    \]
+    Euler's equation is unchanged, $\bJ\,\Bwd + \Bw\times(\bJ\,\Bw) = \BT\,\bu$, because the sphere's drag acts through $O$ and we neglect gravitational torques.
+
+    In the manipulator form $\bM\dot\bv + \mathbf{c}(\bq,\bv) + \mathbf{g}(\bq) = \bB(\bq)\,\bu + \mathbf{f}_D(\bq,\bv)$, the matrices $\bM$ and $\bB(\bq)$ and the vector $\mathbf{c}(\bq,\bv)$ are the same as in Problem Set 6. The gravity vector picks up the $J_2$ term, and drag appears as an external wrench:
+    \[
+    \mathbf{g}(\bq) = \begin{bmatrix} \dfrac{\mu m}{\lVert\Nr\rVert^3}\,\Nr - m\,\aJ(\Nr) \\[8pt] \mathbf{0} \end{bmatrix},
+    \qquad
+    \mathbf{f}_D(\bq,\bv) = \begin{bmatrix} \FD(\Nr,\Nrd) \\ \mathbf{0} \end{bmatrix}.
+    \]
+    The $J_2$ term enters $\mathbf{g}$ with a minus sign because $\mathbf{g}$ sits on the left-hand side. Like point-mass gravity, it is the gradient of a potential, so it depends only on $\bq$. The drag wrench depends on both $\bq$ (through the density and $\bomE\times\Nr$) and $\bv$, and its torque rows are zero because the drag acts through the center of mass.
+
+    The first-order ODE becomes
+    \[
+    \dot\bx = \mathbf{f}(\bx,\bu) =
+    \begin{bmatrix} \mathbf{N}(\bq)\,\bv \\ \bM^{-1}\left(\bB(\bq)\,\bu + \mathbf{f}_D(\bq,\bv) - \mathbf{c}(\bq,\bv) - \mathbf{g}(\bq)\right) \end{bmatrix},
+    \]
+    which in components is
+    \[
+    \dot\bx =
+    \begin{bmatrix}
+    \Nrd \\[2pt]
+    \tfrac12\,G(\ba)\,\Bw \\[2pt]
+    -\dfrac{\mu}{\lVert\Nr\rVert^3}\,\Nr + \aJ + \dfrac{1}{m}\left(\bA(\ba)\,\BB\,\bu + \FD\right) \\[8pt]
+    \bJ^{-1}\left(\BT\,\bu - \Bw\times\bJ\,\Bw\right)
+    \end{bmatrix}.
+    \]
+
+    \item \textbf{Simulation.} See the function \texttt{f} in the Appendix, which takes flags \texttt{use\_J2} and \texttt{use\_drag}. Each 24-hour run is $K = 864{,}000$ midpoint steps at $h = 0.1$~s and takes under a minute in the reference implementation. After 24 hours, the distances from the two-body final position are:
+    \begin{table}[H]
+    \centering
+    \small
+    \begin{tabular}{lr}
+    \toprule
+    Case & $\lVert\Nr(24~\text{h}) - \Nr_{\text{two-body}}(24~\text{h})\rVert$ \\
+    \midrule
+    $J_2$ only & 1{,}118~km \\
+    Drag only & 1.34~km \\
+    $J_2$ and drag & 1{,}120~km \\
+    \bottomrule
+    \end{tabular}
+    \end{table}
+    \noindent $J_2$ has by far the bigger effect, about 800 times larger than drag after one day. It rotates the orbit plane (see part (d)) and changes the orbital period, so the vehicle ends up both out of the original plane and at a different point along its orbit. Drag lowers the orbit by only about 18~m in a day (part (c)), which shifts the vehicle mostly along-track, by about a kilometer. That's small compared with $J_2$, but it's large compared with a docking port, and it grows over time.
+
+    \item \textbf{Altitude.} The altitude histories are shown in Fig.~\ref{fig:alt}.
+    \begin{itemize}
+        \item \emph{Two-body:} The altitude stays at 419.82~km, as it should for a circular orbit. (The integrator error changes it by less than 0.1~m over the day.)
+        \item \emph{$J_2$ only:} The altitude swings between 419.8~km and 408.3~km once per orbit. The initial speed $v_c = \sqrt{\mu/r_0}$ is the circular speed for a spherical Earth. Over the equator, the bulge adds extra pull toward the Earth, so this speed is slightly too slow for a circular orbit. The vehicle starts at the highest point of a slightly eccentric orbit and dips about 11.5~km below it every orbit.
+        \item \emph{Drag only:} Drag removes orbital energy, so the altitude decreases steadily. After 24 hours it's 18.4~m lower. This decrease is too small to see on the top panel of Fig.~\ref{fig:alt}, so the bottom panel isolates it by subtracting runs with the same $J_2$ setting.
+        \item \emph{$J_2$ and drag:} This looks the same as $J_2$ only on the top panel. The bottom panel shows that drag lowers it by 19.7~m over the day. This is a little more than in the drag-only case, because the $J_2$ orbit spends more time at lower altitudes, where the air is denser.
+    \end{itemize}
+    As a check, the near-circular decay estimate $\Delta a_{\text{orbit}} \approx -2\pi\,(C_D A/m)\,\rho\,a^2$ gives 1.29~m per orbit, or 20.0~m per day. The simulated drag-only decay (18.4~m) is about 8\% smaller because the atmosphere co-rotates with the Earth. For this prograde orbit, $\lVert\vrel\rVert$ is about 4\% smaller than $\lVert\Nrd\rVert$, and drag scales with its square.
+
+    \begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{q1_altitude.pdf}
+    \caption{Top: altitude for all four cases. The two-body and drag-only curves overlap at the top, and the two $J_2$ curves overlap each other. Bottom: altitude lost to drag, found by subtracting the run without drag from the run with drag, at the same $J_2$ setting.}
+    \label{fig:alt}
+    \end{figure}
+
+    \item \textbf{RAAN.} The RAAN histories are shown in Fig.~\ref{fig:raan}. Without $J_2$, the orbit plane stays fixed and $\Omega = 0$ throughout; drag acts essentially in the orbit plane, so it doesn't change $\Omega$. With $J_2$, the node regresses (moves westward) steadily, reaching $\Omega = -4.96^\circ$ after 24 hours, with or without drag. This matches the secular rate
+    \[
+    \dot\Omega = -\frac32\,n\,J_2\left(\frac{R_\oplus}{a}\right)^2\cos i = -4.95^\circ/\text{day}.
+    \]
+    The small staircase wiggles on top of the linear trend are short-period oscillations within each orbit: the bulge torques the orbit plane most strongly when the vehicle is far from the equator.
+
+    \begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{q1_raan.pdf}
+    \caption{RAAN for all four cases. The two-body and drag-only curves lie on $\Omega = 0$, and the two $J_2$ curves overlap and follow the secular rate formula.}
+    \label{fig:raan}
+    \end{figure}
+\end{enumerate}
+
+\section*{Question 2: The Circular Restricted Three-Body Problem}
+
+\begin{enumerate}[label=(\alph*)]
+    \item \textbf{Inertial velocity.} With ${}^{N}\bw^{R} = \hat e_z$ and $\br = x\,\hat e_x + y\,\hat e_y + z\,\hat e_z$, the transport theorem gives
+    \[
+    {}^{N}\dot\br = {}^{R}\dot\br + {}^{N}\bw^{R}\times\br
+    = \begin{bmatrix} \dot x \\ \dot y \\ \dot z \end{bmatrix} + \begin{bmatrix} -y \\ x \\ 0 \end{bmatrix}
+    = \begin{bmatrix} \dot x - y \\ \dot y + x \\ \dot z \end{bmatrix}
+    \]
+    in $R$-frame components.
+
+    \item \textbf{The Lagrangian.} In these units, the primaries' masses are $m_1 = 1-\mu$ and $m_2 = \mu$, and $G = 1$. Per unit mass of the spacecraft,
+    \[
+    T = \frac12\left[(\dot x - y)^2 + (\dot y + x)^2 + \dot z^2\right], \qquad
+    V = -\frac{1-\mu}{r_1} - \frac{\mu}{r_2},
+    \]
+    so
+    \[
+    \mathcal{L} = T - V = \frac12\left[(\dot x - y)^2 + (\dot y + x)^2 + \dot z^2\right] + \frac{1-\mu}{r_1} + \frac{\mu}{r_2}.
+    \]
+
+    \item \textbf{The effective potential.} Expanding $(\dot x - y)^2 = \dot x^2 - 2y\dot x + y^2$ and $(\dot y + x)^2 = \dot y^2 + 2x\dot y + x^2$,
+    \[
+    \mathcal{L} =
+    \underbrace{\frac12\left(\dot x^2 + \dot y^2 + \dot z^2\right)}_{\mathcal{L}_2}
+    + \underbrace{\left(x\dot y - y\dot x\right)}_{\mathcal{L}_1}
+    + \underbrace{\frac12\left(x^2 + y^2\right) + \frac{1-\mu}{r_1} + \frac{\mu}{r_2}}_{\mathcal{L}_0} ,
+    \]
+    so $\mathcal{L}_0 = -U(x,y,z)$ with
+    \[
+    U(x, y, z) = -\frac12\left(x^2 + y^2\right) - \frac{1-\mu}{r_1} - \frac{\mu}{r_2}.
+    \]
+    The last two terms of $U$ are the ordinary gravitational potential energy $V$. The $-\frac12(x^2+y^2)$ term comes from the kinetic energy: it's minus $\frac12\lVert{}^{N}\bw^{R}\times\br\rVert^2$, the kinetic energy the spacecraft would have if it were fixed in the rotating frame. In the rotating frame it acts as a \emph{centrifugal potential} energy: the force it produces, $-\nabla\!\left(-\frac12(x^2+y^2)\right) = [x\;\,y\;\,0]^T = -{}^{N}\bw^{R}\times({}^{N}\bw^{R}\times\br)$, is the centrifugal acceleration pushing the spacecraft away from the rotation axis.
+
+    \item \textbf{Equations of motion.} For $q = x$:
+    \[
+    \frac{\partial\mathcal{L}}{\partial\dot x} = \dot x - y, \qquad
+    \frac{d}{dt}\left(\frac{\partial\mathcal{L}}{\partial\dot x}\right) = \ddot x - \dot y, \qquad
+    \frac{\partial\mathcal{L}}{\partial x} = \dot y - \frac{\partial U}{\partial x}
+    \quad\Longrightarrow\quad
+    \ddot x - 2\dot y = -\frac{\partial U}{\partial x}.
+    \]
+    For $q = y$:
+    \[
+    \frac{\partial\mathcal{L}}{\partial\dot y} = \dot y + x, \qquad
+    \frac{d}{dt}\left(\frac{\partial\mathcal{L}}{\partial\dot y}\right) = \ddot y + \dot x, \qquad
+    \frac{\partial\mathcal{L}}{\partial y} = -\dot x - \frac{\partial U}{\partial y}
+    \quad\Longrightarrow\quad
+    \ddot y + 2\dot x = -\frac{\partial U}{\partial y}.
+    \]
+    For $q = z$, $\partial\mathcal{L}/\partial\dot z = \dot z$ and $\partial\mathcal{L}/\partial z = -\partial U/\partial z$, so $\ddot z = -\partial U/\partial z$.
+
+    The $\pm2\dot x$ and $\pm2\dot y$ terms come from $\mathcal{L}_1$, and they are the Coriolis acceleration, $-2\,{}^{N}\bw^{R}\times{}^{R}\dot\br = [2\dot y\;\,{-2\dot x}\;\,0]^T$, moved to the left-hand side. With $\partial r_1/\partial x = (x+\mu)/r_1$, $\partial r_2/\partial x = (x-1+\mu)/r_2$, and so on, the partial derivatives of $U$ are
+    \[
+    \begin{aligned}
+    \frac{\partial U}{\partial x} &= -x + \frac{(1-\mu)(x+\mu)}{r_1^3} + \frac{\mu\,(x-1+\mu)}{r_2^3}, \\[4pt]
+    \frac{\partial U}{\partial y} &= -y + \frac{(1-\mu)\,y}{r_1^3} + \frac{\mu\,y}{r_2^3}, \\[4pt]
+    \frac{\partial U}{\partial z} &= \frac{(1-\mu)\,z}{r_1^3} + \frac{\mu\,z}{r_2^3}.
+    \end{aligned}
+    \]
+
+    \item \textbf{CAPSTONE's halo orbit.} With the state $\mathbf{s} = [x\;\,y\;\,z\;\,\dot x\;\,\dot y\;\,\dot z]^T$, the first-order ODE is
+    \[
+    \dot{\mathbf{s}} =
+    \begin{bmatrix}
+    \dot x & \dot y & \dot z &
+    2\dot y - \dfrac{\partial U}{\partial x} &
+    -2\dot x - \dfrac{\partial U}{\partial y} &
+    -\dfrac{\partial U}{\partial z}
+    \end{bmatrix}^T .
+    \]
+    See the function \texttt{cr3bp} in the Appendix. Integrating for one period $T = 1.5112$ (6.56 days) with \texttt{solve\_ivp} (\texttt{DOP853}, tolerances $10^{-12}$), the spacecraft returns to its initial state to within $2.2\times10^{-12}$ in position (less than 1~mm) and $5.2\times10^{-12}$ in velocity, so the orbit is periodic as expected. The orbit is shown in Fig.~\ref{fig:nrho}.
+    \begin{itemize}
+        \item \emph{Closest approach (perilune):} 3{,}249~km from the Moon's center, half a period after the start ($t = 3.28$ days). The spacecraft is 3{,}244~km above the Earth--Moon plane there, so it passes almost directly over the Moon's north pole, about 1{,}500~km above the surface.
+        \item \emph{Farthest point (apolune):} 71{,}222~km from the Moon's center, at the initial condition, 70{,}000~km below the Earth--Moon plane, over the south pole.
+    \end{itemize}
+    These match CAPSTONE's quoted 3{,}200~km and 70{,}000~km. The real orbit isn't exactly periodic, because the Sun's gravity and the eccentricity of the Moon's orbit perturb it, so its distances vary slightly from one revolution to the next. The side view in Fig.~\ref{fig:nrho} shows why the orbit is called ``near-rectilinear'': it's a long, narrow loop, nearly perpendicular to the Earth--Moon plane, that sweeps quickly past the Moon's north pole and spends most of its time far below the south pole. Seen from the Earth, it's a halo around the Moon, which keeps the spacecraft in continuous view of the Earth.
+
+    \begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{q2_nrho.pdf}
+    \caption{CAPSTONE's 9:2 southern $L_2$ NRHO in the rotating frame, in thousands of km from the Earth--Moon barycenter. The orange dot is the initial condition at apolune.}
+    \label{fig:nrho}
+    \end{figure}
+\end{enumerate}
+
+\newpage
+\section*{Appendix: Python Reference Implementation}
+
+\noindent Running this script reproduces every number and figure above. The four 24-hour runs in Question 1 take a few minutes in total in pure Python.
+
+\lstinputlisting[language=Python]{pset7_solution.py}
+
+\noindent Output:
+\lstinputlisting{pset7_solution_output.txt}
+
+\end{document}
